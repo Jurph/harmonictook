@@ -1221,7 +1221,7 @@ def main():
         try:
             from color_tui import ColorTUIDisplay, HarmonicTookApp  # noqa: PLC0415
         except ImportError:
-            parser.error("--mode color requires the textual package: pip install textual")
+            parser.error("--mode color requires the tui extra: pip install \"harmonictook[tui]\" (or pip install textual rich)")
         while True:
             game = Game(bots=args.bots, humans=args.humans)
             display = ColorTUIDisplay()

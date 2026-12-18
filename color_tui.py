@@ -2,7 +2,7 @@
 # -*- coding: UTF-8 -*-
 # color_tui.py — ColorTUIDisplay: full-screen Textual TUI for Harmonic Took.
 #
-# Requires: pip install textual
+# Requires: pip install "harmonictook[tui]"  (textual and rich)
 # See docs/color-tui-plan.md for the incremental implementation plan.
 
 from __future__ import annotations
