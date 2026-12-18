@@ -18,7 +18,7 @@
 
 # Latest: v1.0.0 Released 
 
-The game runs in native python (3.7 and newer) with no installation required for plain monochrome text mode. Type `harmonictook.py` to run the game in a terminal window. You can also run `tournament.py` to test new bot strategies against each other, including a `--swiss` CLI flag that runs a seeded Swiss tournament to really find out which bot strategy is best. The game also includes a more colorful terminal version available with `harmonictook.py --mode color` that requires a few imports first (see **Installation** below). 
+The game runs in native python (3.8 and newer) with no installation required for plain monochrome text mode. Type `harmonictook.py` to run the game in a terminal window. You can also run `tournament.py` to test new bot strategies against each other, including a `--swiss` CLI flag that runs a seeded Swiss tournament to really find out which bot strategy is best. The game also includes a more colorful terminal version available with `harmonictook.py --mode color` that requires a few imports first (see **Installation** below). 
 
 ![Screenshot of v0.9.2 gameplay](docs/gameplay.PNG)
 *Screenshot of v0.9.2 gameplay* 
@@ -31,11 +31,19 @@ The core game requires only the Python standard library. Clone the repo and run:
 python harmonictook.py
 ```
 
-For color terminal (and in the future, GUI) versions, you will need to install some dependencies. To avoid cluttering up your core Python install, I recommend using a virtual environment. You can do this with `conda`, `venv`, or (my preference) [`uv`](https://docs.astral.sh/uv/). Instructions for `uv` are below. 
+To install it as a package instead, with `harmonictook` and `harmonictook-tournament` commands, I recommend using a virtual environment to avoid cluttering up your core Python install. You can do this with `conda`, `venv`, or (my preference) [`uv`](https://docs.astral.sh/uv/). Instructions for `uv` are below. Optional extras add the color terminal (and in the future, GUI) dependencies and the test tooling:
+
+| Extra  | Installs                | Needed for                  |
+|--------|-------------------------|-----------------------------|
+| (none) | nothing beyond stdlib   | plain-text game, tournaments |
+| `tui`  | `textual`, `rich`       | `--mode color`              |
+| `dev`  | `coverage`, `codecov`   | running the test suite      |
 
 ```sh
-uv venv                        # create .venv/
-uv pip install -r requirements.txt   # installs coverage, codecov, textual
+uv venv                              # create .venv/
+uv pip install -e .                  # core game only
+uv pip install -e ".[tui]"           # core + color terminal
+uv pip install -e ".[tui,dev]"       # everything, including test tooling
 ```
 
 Then activate the venv and run as normal:
@@ -46,8 +54,16 @@ Then activate the venv and run as normal:
 # macOS / Linux
 source .venv/bin/activate
 
-python harmonictook.py                   # plain-text mode (no extra deps)
-python harmonictook.py --mode color      # full-screen Textual TUI
+harmonictook                       # plain-text mode (no extra deps)
+harmonictook --mode color          # full-screen Textual TUI (needs [tui])
+harmonictook-tournament --help     # bot tournament options
+```
+
+`python harmonictook.py` and `python tournament.py` still work from the repo root without installing. To run the tests (the TUI tests need the `tui` extra):
+
+```sh
+coverage run -m unittest discover tests/
+coverage report
 ```
 
 Currently there is no GUI, so `--mode gui` is stubbed out in the code, but unsupported. 

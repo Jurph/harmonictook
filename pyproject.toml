@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "harmonictook"
+version = "1.0.0"
+description = "A terminal city-building dice game with bot opponents and a bot tournament arena"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.optional-dependencies]
+tui = [
+    "textual",
+    "rich",
+]
+dev = [
+    "coverage",
+    "codecov",
+]
+
+[project.scripts]
+harmonictook = "harmonictook:main"
+harmonictook-tournament = "tournament:main"
+
+[project.urls]
+Homepage = "https://github.com/Jurph/harmonictook"
+
+[tool.setuptools]
+py-modules = [
+    "harmonictook",
+    "bots",
+    "strategy",
+    "tournament",
+    "utility",
+    "color_tui",
+]
