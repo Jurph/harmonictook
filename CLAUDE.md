@@ -8,7 +8,7 @@ The scope of the task is defined by the main verb and object. "Add type hints" m
 
 Out-of-bounds changes (unless explicitly requested):
 - Replacing a core library with a different implementation
-- Any change that impacts `requirements.txt`
+- Any change to dependencies or extras in `pyproject.toml`
 - Writing tests for degenerate or trivial cases with no diagnostic value
 - Changing function/method signatures or types on a whim
 
