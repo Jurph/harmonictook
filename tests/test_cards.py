@@ -428,11 +428,24 @@ class TestDisplayContract(unittest.TestCase):
                 with redirect_stdout(buf):
                     display.show_events([Event(type=t, player="Alice", card="Wheat Field", target="Bob",
                                                value=3, is_doubles=True, card_type=1,
-                                               message="sample message", remaining_bank=5)])
+                                               message="sample message", remaining_bank=5,
+                                               target_card="Forest")])
                 if t in silent:
                     self.assertEqual(buf.getvalue(), "")
                 else:
                     self.assertTrue(buf.getvalue().strip(), f"{t!r} prints nothing and is not declared silent")
+
+    def test_plain_text_bc_swap_names_both_cards_and_partner(self):
+        """A Business Center swap line names the card given, the partner, and the card taken."""
+        import io  # noqa: PLC0415
+        from contextlib import redirect_stdout  # noqa: PLC0415
+        from events import event_bc_swap  # noqa: PLC0415
+        from harmonictook import PlainTextDisplay  # noqa: PLC0415
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            PlainTextDisplay().show_events([event_bc_swap("Alice", "Wheat Field", "Bob", "Mine")])
+        for expected in ("Wheat Field", "Bob", "Mine"):
+            self.assertIn(expected, buf.getvalue())
 
     def test_renderer_abc_requires_show_state(self):
         """A Renderer subclass that omits show_state cannot be instantiated."""

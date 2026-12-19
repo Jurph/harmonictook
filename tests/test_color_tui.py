@@ -11,7 +11,8 @@ from harmonictook import Game, HumanInput, Renderer
 def _sample_event(event_type: str) -> Event:
     """An Event of the given type with every field populated, for render-coverage tests."""
     return Event(type=event_type, player="Alice", card="Wheat Field", target="Bob", value=3,  # type: ignore[arg-type]
-                 is_doubles=True, card_type=1, message="sample message", remaining_bank=5)
+                 is_doubles=True, card_type=1, message="sample message", remaining_bank=5,
+                 target_card="Forest")
 
 
 class TestColorTUIDisplaySkeleton(unittest.TestCase):
@@ -219,6 +220,13 @@ class TestEventToStr(unittest.TestCase):
         """Pass event string names the player who passed."""
         result = self.to_str(Event(type="pass", player="Bob"))
         self.assertIn("Bob", result)
+
+    def test_bc_swap_names_both_cards_and_partner(self):
+        """A Business Center swap line names the card given, the partner, and the card taken."""
+        from events import event_bc_swap  # noqa: PLC0415
+        result = self.to_str(event_bc_swap("Alice", "Wheat Field", "Bob", "Mine"))
+        for expected in ("Wheat Field", "Bob", "Mine"):
+            self.assertIn(expected, result)
 
     def test_every_event_type_logs_a_line_unless_declared_silent(self):
         """Each EventType yields text, except those in ColorTUIDisplay.SILENT_EVENTS, which yield None."""

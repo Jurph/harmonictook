@@ -38,8 +38,9 @@ class Event:
     value: int = 0          # die value, payout amount, or cost
     is_doubles: bool = False
     card_type: int = 0      # category int for factory_count events
-    message: str = ""       # fallback / pre-formatted text
+    message: str = ""       # pre-formatted text (deck_state)
     remaining_bank: int = 0 # player's bank after a buy or failed buy
+    target_card: str = ""   # the target player's card name (bc_swap: the card taken)
 
 
 # ── Turn flow ────────────────────────────────────────────────────────────────
@@ -154,9 +155,9 @@ def event_bc_activate(owner: str) -> Event:
 def event_bc_swap(swapper: str, gave: str, partner: str, took: str) -> Event:
     """swapper gives card gave to partner and takes partner's card took.
 
-    swapper → ``player``, gave → ``card``, partner → ``target``, took → ``message``.
+    swapper → ``player``, gave → ``card``, partner → ``target``, took → ``target_card``.
     """
-    return Event(type="bc_swap", player=swapper, card=gave, target=partner, message=took)
+    return Event(type="bc_swap", player=swapper, card=gave, target=partner, target_card=took)
 
 
 def event_bc_bot_payout(recipient: str, amount: int) -> Event:

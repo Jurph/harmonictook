@@ -916,7 +916,7 @@ class PlainTextDisplay(Renderer, HumanInput):
         elif t == "bc_bot_payout":
             print(f"{event.player} gets {event.value} coins (no swap).")
         elif t == "bc_swap":
-            print(f"Swapped {event.card} for {event.target}'s {event.message}.")
+            print(f"Swapped {event.card} for {event.target}'s {event.target_card}.")
         elif t == "bc_no_cards":
             print("Not enough swappable cards.")
         elif t == "bc_no_target":
