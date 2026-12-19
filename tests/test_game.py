@@ -3,8 +3,8 @@
 # tests/test_game.py — Game class creation, state, and refresh_market tests
 
 import unittest
-from unittest.mock import patch, MagicMock
-from harmonictook import Game, Human, TVStation, GameState, NullDisplay
+from unittest.mock import ANY, patch, MagicMock
+from harmonictook import Game, Human, TVStation, GameState, NullDisplay, PlainTextDisplay
 from bots import ThoughtfulBot
 
 
@@ -26,7 +26,7 @@ class TestGameCreation(unittest.TestCase):
 
     def testGameCreationWithHumansAndBots(self):
         """Verify Game(humans=1, bots=1) creates a Human followed by a Bot."""
-        game = Game(humans=1, bots=1)
+        game = Game(humans=1, bots=1, prompter=PlainTextDisplay())
         self.assertEqual(len(game.players), 2)
         self.assertIsInstance(game.players[0], Human)
         self.assertIsInstance(game.players[1], ThoughtfulBot)
@@ -98,14 +98,15 @@ class TestMain(unittest.TestCase):
     @patch('builtins.input', return_value='3')   # '3' → "Quit" in post-game menu
     @patch('builtins.print')
     def testMainCreatesGameAndRuns(self, mock_print, mock_input):
-        """Verify main() constructs a Game, runs it, then exits on Quit."""
+        """Verify main() constructs a Game, runs it, then exits on Quit; humans are prompted on the screen the game renders to."""
         import harmonictook
         mock_game = MagicMock()
         with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls:
             with patch('sys.argv', ['harmonictook.py', '--bots', '2']):
                 harmonictook.main()
-        mock_game_cls.assert_called_once_with(bots=2, humans=0)
+        mock_game_cls.assert_called_once_with(bots=2, humans=0, prompter=ANY)
         mock_game.run.assert_called_once()
+        self.assertIs(mock_game_cls.call_args.kwargs["prompter"], mock_game.run.call_args.kwargs["display"])
 
     @patch('builtins.input', return_value='3')   # '3' → "Quit" in post-game menu
     @patch('builtins.print')
@@ -116,7 +117,7 @@ class TestMain(unittest.TestCase):
         with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls:
             with patch('sys.argv', ['harmonictook.py']):
                 harmonictook.main()
-        mock_game_cls.assert_called_once_with(bots=0, humans=0)
+        mock_game_cls.assert_called_once_with(bots=0, humans=0, prompter=ANY)
         mock_game.run.assert_called_once()
 
 

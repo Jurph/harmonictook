@@ -4,7 +4,7 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, Player, Bot, Human, setPlayers
+from harmonictook import Game, Player, Bot, Human, PlainTextDisplay, setPlayers
 from bots import ThoughtfulBot, ImpatientBot
 
 
@@ -160,7 +160,7 @@ class TestSetPlayers(unittest.TestCase):
 
     def testSetPlayersHumanBotArgs(self):
         """Verify setPlayers(humans=1, bots=1) returns Human followed by ThoughtfulBot."""
-        result = setPlayers(humans=1, bots=1)
+        result = setPlayers(humans=1, bots=1, prompter=PlainTextDisplay())
         self.assertEqual(len(result), 2)
         self.assertIsInstance(result[0], Human)
         self.assertIsInstance(result[1], ThoughtfulBot)
@@ -175,7 +175,7 @@ class TestSetPlayers(unittest.TestCase):
     @patch('builtins.print')
     def testSetPlayersTooMany(self, mock_print):
         """Verify setPlayers(humans=3, bots=2) trims to 4 and prints a warning."""
-        result = setPlayers(humans=3, bots=2)
+        result = setPlayers(humans=3, bots=2, prompter=PlainTextDisplay())
         self.assertEqual(len(result), 4)
         self.assertTrue(any('Maximum 4' in str(c) for c in mock_print.call_args_list))
 
@@ -220,7 +220,7 @@ class TestSetPlayers(unittest.TestCase):
     @patch('builtins.input', side_effect=['Alice', 'Bob'])
     def testSetPlayersInteractiveHuman(self, mock_input, mock_userChoice, mock_choices):
         """Verify interactive: Human + name → Human player, Easy → Bot (mocked), No more players → done."""
-        result = setPlayers()
+        result = setPlayers(prompter=PlainTextDisplay())
         self.assertEqual(len(result), 2)
         self.assertIsInstance(result[0], Human)
         self.assertEqual(result[0].name, 'Alice')

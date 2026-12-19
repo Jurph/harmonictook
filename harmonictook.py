@@ -66,14 +66,13 @@ class Player(object):
         self.isrollingdice = False
         self.bank = 3                  # Everyone starts with 3 coins
         self.deck = PlayerDeck(self)
-        self.display: HumanInput | None = None
         self.hasTrainStation = False
         self.hasShoppingMall = False
         self.hasAmusementPark = False
         self.hasRadioTower = False
 
     def reset(self) -> None:
-        """Reinitialize this player for a fresh game; preserves name, type, and display."""
+        """Reinitialize this player for a fresh game; preserves name and type (and a Human's prompter)."""
         self.bank = 3
         self.deck = PlayerDeck(self)
         self.hasTrainStation = False
@@ -203,16 +202,26 @@ class Player(object):
         otherPlayer.deck.append(card)
 
 class Human(Player):
-    """Interactive player subclass that delegates all decisions to self.display (a HumanInput).
+    """Interactive player subclass that delegates all decisions to self.prompter.
 
-    self.display is set by Game.run() before the first turn. All decision
-    methods use the HumanInput pick_one, confirm, and show_info primitives
-    so that any HumanInput implementation (terminal, TUI, GUI) can drive Human play.
+    The prompter is required at construction and must be a HumanInput. All decision
+    methods use its pick_one, confirm, and show_info primitives so that any
+    HumanInput implementation (terminal, TUI, GUI) can drive Human play. Several
+    hot-seat humans may share one prompter.
     """
+
+    def __init__(self, name: str, prompter: HumanInput) -> None:
+        if not isinstance(prompter, HumanInput):
+            raise TypeError(
+                f"Human {name!r} needs a prompter that is a HumanInput "
+                f"(e.g. PlainTextDisplay()); got {type(prompter).__name__}"
+            )
+        super().__init__(name)
+        self.prompter = prompter
 
     def chooseAction(self, availableCards: Store) -> str:
         """Prompt the human for a turn action; returns 'buy' or 'pass'."""
-        d = self.display
+        d = self.prompter
         actions = ["Buy a card", "Pass", "Show available cards"]
         while True:
             choice = d.pick_one(actions, prompt="Your action: ")
@@ -226,13 +235,13 @@ class Human(Player):
     def chooseCard(self, options: list[Card], game: Game | None = None) -> str | None:
         """Prompt the human to pick a Card from a list of Card objects."""
         if not options:
-            self.display.show_info("Oh no - no valid purchase options this turn.")
+            self.prompter.show_info("Oh no - no valid purchase options this turn.")
             return None
         def _card_label(c: Card) -> str:
             rolls = "—" if c.hitsOn == [99] else ", ".join(str(r) for r in c.hitsOn)
             return f"{c.name:<25} {c.cost:>3}   [{rolls:<10}]  {c.describe()}"
-        self.display.show_info("  -=-= Buy a Card =-=-")
-        card = self.display.pick_one(options, prompt="Your selection: ", formatter=_card_label)
+        self.prompter.show_info("  -=-= Buy a Card =-=-")
+        card = self.prompter.pick_one(options, prompt="Your selection: ", formatter=_card_label)
         return card.name
 
     def chooseDice(self, players: list | None = None) -> int:
@@ -243,7 +252,7 @@ class Human(Player):
             (1, "Roll 1 die"),
             (2, "Roll 2 dice"),
         ]
-        choice = self.display.pick_one(
+        choice = self.prompter.pick_one(
             dice_options,
             prompt="Roll how many dice? ",
             formatter=lambda item: item[1],
@@ -254,14 +263,14 @@ class Human(Player):
         """Prompt the human to use the Radio Tower re-roll if they own it."""
         if not self.hasRadioTower:
             return False
-        return self.display.confirm("Use Radio Tower to re-roll? ([Y]es / [N]o) ")
+        return self.prompter.confirm("Use Radio Tower to re-roll? ([Y]es / [N]o) ")
 
     def chooseTarget(self, players: list[Player]) -> Player | None:
         """Prompt the human to pick a target from non-rolling players."""
         valid_targets = [p for p in players if not p.isrollingdice]
         if not valid_targets:
             return None
-        return self.display.pick_one(
+        return self.prompter.pick_one(
             valid_targets,
             prompt="Choose a target: ",
             formatter=lambda p: f"{p.name} ({p.bank} coins)",
@@ -273,13 +282,13 @@ class Human(Player):
         """Prompt the human to choose cards for a Business Center swap, or decline."""
         if not my_swappable or not their_swappable:
             return None
-        if not self.display.confirm("Do you want to swap cards? ([Y]es / [N]o) "):
+        if not self.prompter.confirm("Do you want to swap cards? ([Y]es / [N]o) "):
             return None
-        self.display.show_info("Choose your card to give away:")
-        card_to_give = self.display.pick_one(
+        self.prompter.show_info("Choose your card to give away:")
+        card_to_give = self.prompter.pick_one(
             my_swappable, formatter=lambda c: c.name)
-        self.display.show_info(f"Choose {target.name}'s card to take:")
-        card_to_take = self.display.pick_one(
+        self.prompter.show_info(f"Choose {target.name}'s card to take:")
+        card_to_take = self.prompter.pick_one(
             their_swappable, formatter=lambda c: c.name)
         return (card_to_give, card_to_take)
 
@@ -745,8 +754,12 @@ class UniqueDeck(Store):
         self.deck.sort()
 
 # ==== Define top-level game functions ====
-def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0) -> list[Player]:
-    """Build and return the player list from explicit counts, an integer, or interactive prompts."""
+def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
+               prompter: HumanInput | None = None) -> list[Player]:
+    """Build and return the player list from explicit counts, an integer, or interactive prompts.
+
+    prompter is handed to every Human created; it is required whenever a Human is.
+    """
     # Lazy import — bots.py imports harmonictook (for Bot, Player, etc.) and strategy
     # (for EV functions), so importing at module level would create a circular dependency.
     # By the time setPlayers() is called the module is fully loaded and this resolves cleanly.
@@ -764,7 +777,7 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0) -> li
             print("Maximum 4 players. Trimming bots.")
             bots = max(0, 4 - humans)
         for i in range(humans):
-            playerlist.append(Human(name=f"Player{i + 1}"))
+            playerlist.append(Human(name=f"Player{i + 1}", prompter=prompter))
         for i in range(bots):
             playerlist.append(ThoughtfulBot(name=f"Robo{i}"))
         return playerlist
@@ -785,7 +798,7 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0) -> li
                 break
             if choice == "Human":
                 playername = input("What's the human's name? ")
-                playerlist.append(Human(name=str(playername)))
+                playerlist.append(Human(name=str(playername), prompter=prompter))
             else:
                 playername = input("What's the bot's name? (blank to auto-generate) ").strip()
                 if "Hard" in choice:
@@ -1006,9 +1019,13 @@ class RecordingDisplay(Renderer):
 class Game:
     """Encapsulates all state and logic for a single Machi Koro game."""
 
-    def __init__(self, players=None, bots: int = 0, humans: int = 0):
-        """Set up players, market, and reserve for a new game."""
-        self.players: list = setPlayers(players, bots=bots, humans=humans)
+    def __init__(self, players=None, bots: int = 0, humans: int = 0,
+                 prompter: HumanInput | None = None):
+        """Set up players, market, and reserve for a new game.
+
+        prompter is the HumanInput every Human player asks for decisions; required if any player is Human.
+        """
+        self.players: list = setPlayers(players, bots=bots, humans=humans, prompter=prompter)
         self.market: TableDeck = TableDeck()
         self.reserve: UniqueDeck = UniqueDeck(self.players)
         self.current_player_index: int = 0
@@ -1188,8 +1205,6 @@ class Game:
         """Run the game loop until a player wins."""
         if display is None:
             display = PlainTextDisplay()
-        for p in self.players:
-            p.display = display
         while True:
             for i, turntaker in enumerate(self.players):
                 self.current_player_index = i
@@ -1231,8 +1246,8 @@ def main():
         except ImportError:
             parser.error("--mode color requires the tui extra: pip install \"harmonictook[tui]\" (or pip install textual rich)")
         while True:
-            game = Game(bots=args.bots, humans=args.humans)
             display = ColorTUIDisplay()
+            game = Game(bots=args.bots, humans=args.humans, prompter=display)
             app = HarmonicTookApp(game=game, display=display)
             app.run()
             if not getattr(app, 'new_match_requested', False):
@@ -1242,7 +1257,7 @@ def main():
     else:
         _MENU = ["New Match", "Rematch", "Quit"]
         display = PlainTextDisplay()
-        game = Game(bots=args.bots, humans=args.humans)
+        game = Game(bots=args.bots, humans=args.humans, prompter=display)
         while True:
             game.run(display=display)
             choice = display.pick_one(_MENU, prompt="Play again? ")
@@ -1251,7 +1266,7 @@ def main():
             elif choice == "Rematch":
                 game.reset()
             else:  # New Match
-                game = Game(bots=args.bots, humans=args.humans)
+                game = Game(bots=args.bots, humans=args.humans, prompter=display)
 
 
 if __name__ == "__main__":

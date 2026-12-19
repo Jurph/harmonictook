@@ -4,18 +4,30 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, Human, Bot, Blue, PlainTextDisplay
+from harmonictook import Game, Human, Bot, Blue, NullDisplay, PlainTextDisplay
 
 
 def _human_with_display(name: str = "TestHuman") -> Human:
-    """Create a Human with a PlainTextDisplay wired up (as Game.run() would do)."""
-    h = Human(name=name)
-    h.display = PlainTextDisplay()
-    return h
+    """Create a Human whose prompter is a PlainTextDisplay."""
+    return Human(name=name, prompter=PlainTextDisplay())
+
+
+class TestHumanPrompterWiring(unittest.TestCase):
+    """A Human can only be built with a prompter that can actually take input."""
+
+    def test_render_only_display_rejected_as_prompter(self):
+        """A Renderer that cannot take input fails at construction, not mid-turn."""
+        with self.assertRaises(TypeError):
+            Human(name="Ann", prompter=NullDisplay())
+
+    def test_game_with_humans_requires_prompter(self):
+        """Game(humans=1) without a prompter fails before any turn is played."""
+        with self.assertRaises(TypeError):
+            Game(humans=1, bots=1)
 
 
 class TestHumanChooseDice(unittest.TestCase):
-    """Human.chooseDice delegates to display.pick_one([1, 2])."""
+    """Human.chooseDice delegates to prompter.pick_one([1, 2])."""
 
     def test_picks_two_dice(self):
         human = _human_with_display()
@@ -47,7 +59,7 @@ class TestHumanChooseDice(unittest.TestCase):
 
 
 class TestHumanChooseReroll(unittest.TestCase):
-    """Human.chooseReroll delegates to display.confirm."""
+    """Human.chooseReroll delegates to prompter.confirm."""
 
     def test_yes_returns_true(self):
         human = _human_with_display()
@@ -67,7 +79,7 @@ class TestHumanChooseReroll(unittest.TestCase):
 
 
 class TestHumanChooseTarget(unittest.TestCase):
-    """Human.chooseTarget delegates to display.pick_one on valid targets."""
+    """Human.chooseTarget delegates to prompter.pick_one on valid targets."""
 
     def test_picks_target(self):
         human = _human_with_display()
@@ -103,7 +115,7 @@ class TestHumanChooseTarget(unittest.TestCase):
 
 
 class TestHumanChooseAction(unittest.TestCase):
-    """Human.chooseAction presents a 3-option menu via display.pick_one."""
+    """Human.chooseAction presents a 3-option menu via prompter.pick_one."""
 
     def test_buy(self):
         human = _human_with_display()
@@ -127,7 +139,7 @@ class TestHumanChooseAction(unittest.TestCase):
 
 
 class TestHumanChooseCard(unittest.TestCase):
-    """Human.chooseCard presents Card objects via display.pick_one."""
+    """Human.chooseCard presents Card objects via prompter.pick_one."""
 
     def test_empty_returns_none(self):
         human = _human_with_display()
