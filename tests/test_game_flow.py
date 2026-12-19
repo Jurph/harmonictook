@@ -5,7 +5,26 @@
 import unittest
 from unittest.mock import patch
 from events import Event
-from harmonictook import Game, NullDisplay, TVStation
+from harmonictook import Game, NullDisplay, PlainTextDisplay, RecordingDisplay, TVStation
+
+
+class TestBotTurnPacing(unittest.TestCase):
+    """Bot turns pause only for renderers a person watches; headless runs never sleep."""
+
+    def test_recording_display_game_never_sleeps(self):
+        """A full bot game rendered by RecordingDisplay (the tournament's renderer) never calls sleep."""
+        with patch("harmonictook.time.sleep") as sleep:
+            Game(bots=2).run(display=RecordingDisplay())
+        sleep.assert_not_called()
+
+    def test_plain_text_display_paces_bot_turns(self):
+        """A bot turn rendered to the terminal pauses after the roll and after the buy."""
+        import io  # noqa: PLC0415
+        from contextlib import redirect_stdout  # noqa: PLC0415
+        game = Game(bots=2)
+        with patch("harmonictook.time.sleep") as sleep, redirect_stdout(io.StringIO()):
+            game.next_turn(PlainTextDisplay())
+        self.assertEqual([c.args for c in sleep.call_args_list], [(0.5,), (0.5,)])
 
 
 class TestGameFlow(unittest.TestCase):

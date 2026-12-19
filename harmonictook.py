@@ -822,7 +822,13 @@ class Renderer(ABC):
 
     show_events renders game events; show_state renders a full snapshot of
     current game state (called after each turn or on demand).
+
+    bot_turn_delay is the pause, in seconds, after a bot's roll and after its buy, so a
+    person watching can follow along. It defaults to 0 so headless renderers (tournaments,
+    tests) run at full speed; renderers a person watches opt in.
     """
+
+    bot_turn_delay: float = 0.0
 
     @abstractmethod
     def show_events(self, events: list[Event]) -> None:
@@ -865,6 +871,8 @@ class HumanInput(ABC):
 
 class PlainTextDisplay(Renderer, HumanInput):
     """Renders game events to the terminal via print(). No dependencies beyond stdlib."""
+
+    bot_turn_delay = 0.5
 
     # Event types deliberately not printed; every other EventType must print something.
     SILENT_EVENTS: frozenset[str] = frozenset({"collect"})  # Stadium collects are summarized by bank_status
@@ -1126,9 +1134,9 @@ class Game:
             self.last_roll = dieroll
             emit(event_roll(player.name, dieroll, isDoubles))
 
-        # Brief pause after roll so bot turns are readable (skip in headless/tournament runs)
-        if isinstance(player, Bot) and not isinstance(display, NullDisplay):
-            time.sleep(0.5)
+        # Pause after a bot's roll if the renderer is watched by a person (see Renderer.bot_turn_delay)
+        if isinstance(player, Bot) and display.bot_turn_delay:
+            time.sleep(display.bot_turn_delay)
 
         # Card triggers in correct color order: Red → Blue → Green → Purple
         for card_color in [Red, Blue, Green, Stadium, TVStation, BusinessCenter]:
@@ -1154,9 +1162,9 @@ class Game:
         elif action == 'pass':
             emit(event_pass(player.name))
 
-        # Brief pause after purchase/pass so bot turns are readable (skip in headless/tournament runs)
-        if isinstance(player, Bot) and not isinstance(display, NullDisplay):
-            time.sleep(0.5)
+        # Pause after a bot's buy/pass if the renderer is watched by a person (see Renderer.bot_turn_delay)
+        if isinstance(player, Bot) and display.bot_turn_delay:
+            time.sleep(display.bot_turn_delay)
 
         self.history.append(GameState(
             turn_number=self.turn_number,

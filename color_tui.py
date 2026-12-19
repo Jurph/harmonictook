@@ -658,6 +658,8 @@ class ColorTUIDisplay(Renderer, HumanInput):
     # The player panels already show coin totals (bank_status) and decks (deck_state).
     SILENT_EVENTS: frozenset[str] = frozenset({"collect", "bank_status", "deck_state"})
 
+    bot_turn_delay = 0.5
+
     def __init__(self, bridge: TUIBridge) -> None:
         self._bridge = bridge
 
