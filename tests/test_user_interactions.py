@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # -*- coding: UTF-8 -*-
-# tests/test_user_interactions.py — Human player input tests via Display primitives
+# tests/test_user_interactions.py — Human player input tests via HumanInput primitives
 
 import unittest
 from unittest.mock import patch

@@ -365,7 +365,7 @@ class TestRecordingDisplayAndMarketState(unittest.TestCase):
 
 
 class TestDisplayContract(unittest.TestCase):
-    """Tests for Display ABC contract — what each concrete display must and must not do."""
+    """Tests for the Renderer/HumanInput contracts — what each concrete display must and must not do."""
 
     def test_null_display_show_state_is_silent(self):
         """NullDisplay.show_state() produces no output."""
@@ -410,29 +410,11 @@ class TestDisplayContract(unittest.TestCase):
         self.assertIn("Market", output)
         self.assertIn("Wheat Field", output)
 
-    def test_null_display_does_not_support_pick_one(self):
-        """NullDisplay.pick_one() raises NotImplementedError — it is not safe for human play."""
-        from harmonictook import NullDisplay  # noqa: PLC0415
-        with self.assertRaises(NotImplementedError):
-            NullDisplay().pick_one(["a", "b"])
+    def test_renderer_abc_requires_show_state(self):
+        """A Renderer subclass that omits show_state cannot be instantiated."""
+        from harmonictook import Renderer, Event  # noqa: PLC0415
 
-    def test_null_display_does_not_support_confirm(self):
-        """NullDisplay.confirm() raises NotImplementedError — it is not safe for human play."""
-        from harmonictook import NullDisplay  # noqa: PLC0415
-        with self.assertRaises(NotImplementedError):
-            NullDisplay().confirm("Continue?")
-
-    def test_null_display_does_not_support_show_info(self):
-        """NullDisplay.show_info() raises NotImplementedError — it is not safe for human play."""
-        from harmonictook import NullDisplay  # noqa: PLC0415
-        with self.assertRaises(NotImplementedError):
-            NullDisplay().show_info("hello")
-
-    def test_display_abc_requires_show_state(self):
-        """A Display subclass that omits show_state cannot be instantiated."""
-        from harmonictook import Display, Event  # noqa: PLC0415
-
-        class IncompleteDisplay(Display):
+        class IncompleteDisplay(Renderer):
             def show_events(self, events: list[Event]) -> None:
                 pass
             # show_state deliberately omitted

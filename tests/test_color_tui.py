@@ -4,11 +4,11 @@
 
 import threading
 import unittest
-from harmonictook import Display, Event, Game
+from harmonictook import Event, Game, HumanInput, Renderer
 
 
 class TestColorTUIDisplaySkeleton(unittest.TestCase):
-    """ColorTUIDisplay satisfies the Display ABC and fails loudly on unimplemented methods."""
+    """ColorTUIDisplay satisfies the Renderer and HumanInput ABCs and fails loudly without an app."""
 
     def setUp(self):
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
@@ -19,9 +19,10 @@ class TestColorTUIDisplaySkeleton(unittest.TestCase):
         instance = self.cls()
         self.assertIsNotNone(instance)
 
-    def test_is_display_subclass(self):
-        """ColorTUIDisplay is a subclass of Display."""
-        self.assertTrue(issubclass(self.cls, Display))
+    def test_is_renderer_and_human_input(self):
+        """ColorTUIDisplay renders and takes input: main() hands it to humans as their prompter."""
+        self.assertTrue(issubclass(self.cls, Renderer))
+        self.assertTrue(issubclass(self.cls, HumanInput))
 
     def test_show_events_raises_runtime_error_without_app(self):
         """show_events() raises RuntimeError when no app has been connected."""

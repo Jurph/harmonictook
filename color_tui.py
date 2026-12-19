@@ -17,7 +17,7 @@ from textual.events import Key
 from textual.widgets import RichLog, Static
 
 from harmonictook import (
-    Blue, Display, Event, Game, Green, Red, Stadium, TVStation, BusinessCenter,
+    Blue, Event, Game, Green, HumanInput, Red, Renderer, Stadium, TVStation, BusinessCenter,
 )
 
 
@@ -575,7 +575,7 @@ class HarmonicTookApp(App):
 
 # ── ColorTUIDisplay ───────────────────────────────────────────────────────────
 
-class ColorTUIDisplay(Display):
+class ColorTUIDisplay(Renderer, HumanInput):
     """Full-screen TUI display powered by Textual.
 
     Wire up via HarmonicTookApp(game=..., display=...) so the app starts the game

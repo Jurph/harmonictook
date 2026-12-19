@@ -27,7 +27,7 @@ EventType = Literal[
 
 @dataclass
 class Event:
-    """A discrete game occurrence passed from logic to a Display renderer."""
+    """A discrete game occurrence passed from logic to a Renderer."""
     type: EventType
     player: str = ""        # primary player name
     card: str = ""          # card name
@@ -66,7 +66,7 @@ class Player(object):
         self.isrollingdice = False
         self.bank = 3                  # Everyone starts with 3 coins
         self.deck = PlayerDeck(self)
-        self.display: Display | None = None
+        self.display: HumanInput | None = None
         self.hasTrainStation = False
         self.hasShoppingMall = False
         self.hasAmusementPark = False
@@ -203,11 +203,11 @@ class Player(object):
         otherPlayer.deck.append(card)
 
 class Human(Player):
-    """Interactive player subclass that delegates all I/O to self.display.
+    """Interactive player subclass that delegates all decisions to self.display (a HumanInput).
 
     self.display is set by Game.run() before the first turn. All decision
-    methods use the Display's pick_one, confirm, and show_info primitives
-    so that any Display implementation (terminal, TUI, GUI) can drive Human play.
+    methods use the HumanInput pick_one, confirm, and show_info primitives
+    so that any HumanInput implementation (terminal, TUI, GUI) can drive Human play.
     """
 
     def chooseAction(self, availableCards: Store) -> str:
@@ -826,14 +826,11 @@ def deck_to_string(deckObject: Store) -> str:
     return rowstring
 
 
-class Display(ABC):
-    """Abstract base class for all game renderers.
+class Renderer(ABC):
+    """Abstract base class for everything that renders a game.
 
-    Output: show_events renders game events; show_state renders a full snapshot
-            of current game state (called after each turn or on demand).
-    Input:  pick_one, confirm, and show_info provide the primitives for
-            Human player interaction. Any Display implementation that
-            supports human play must implement all three.
+    show_events renders game events; show_state renders a full snapshot of
+    current game state (called after each turn or on demand).
     """
 
     @abstractmethod
@@ -846,6 +843,15 @@ class Display(ABC):
         """Render a full snapshot of current game state."""
         ...
 
+
+class HumanInput(ABC):
+    """Abstract base class for everything that can ask a human for decisions.
+
+    pick_one and confirm ask a question and wait for the answer; show_info
+    presents the context a human needs before the next prompt.
+    """
+
+    @abstractmethod
     def pick_one(self, options: list, prompt: str = "Your selection: ",
                  formatter: callable = str) -> object:
         """Present options to the user and return the chosen item.
@@ -853,18 +859,20 @@ class Display(ABC):
         formatter(item) is called to produce the display string for each option.
         Returns the original item (not the formatted string).
         """
-        raise NotImplementedError("This display does not support human input")
+        ...
 
+    @abstractmethod
     def confirm(self, prompt: str) -> bool:
         """Ask the user a yes/no question; return True for yes, False for no."""
-        raise NotImplementedError("This display does not support human input")
+        ...
 
+    @abstractmethod
     def show_info(self, content: str) -> None:
-        """Display informational text to the user (no response expected)."""
-        raise NotImplementedError("This display does not support human input")
+        """Present informational text to the user (no response expected)."""
+        ...
 
 
-class PlainTextDisplay(Display):
+class PlainTextDisplay(Renderer, HumanInput):
     """Renders game events to the terminal via print(). No dependencies beyond stdlib."""
 
     def show_events(self, events: list[Event]) -> None:
@@ -968,7 +976,7 @@ class PlainTextDisplay(Display):
         print(content)
 
 
-class NullDisplay(Display):
+class NullDisplay(Renderer):
     """Swallows all events without rendering; used for testing and headless runs."""
 
     def show_events(self, events: list[Event]) -> None:
@@ -978,7 +986,7 @@ class NullDisplay(Display):
         pass
 
 
-class RecordingDisplay(Display):
+class RecordingDisplay(Renderer):
     """Accumulates all events from a game run for post-hoc analysis.
 
     After game.run(), inspect self.events to aggregate card payouts,
@@ -1082,7 +1090,7 @@ class Game:
             elif (card.name in player.deck.names()) and (card.name not in self.market.names()):
                 pass
 
-    def next_turn(self, display: Display | None = None) -> list[Event]:
+    def next_turn(self, display: Renderer | None = None) -> list[Event]:
         """Execute one full turn for the current player; return list of game events.
 
         Events are emitted to display immediately as they occur so that
@@ -1171,12 +1179,12 @@ class Game:
         display.show_state(self)
         return events
 
-    def _declare_winner(self, player: Player, display: Display) -> None:
+    def _declare_winner(self, player: Player, display: Renderer) -> None:
         """Record the winner and emit the win event."""
         self.winner = player
         display.show_events([Event(type="win", player=player.name)])
 
-    def run(self, display: Display | None = None) -> None:
+    def run(self, display: Renderer | None = None) -> None:
         """Run the game loop until a player wins."""
         if display is None:
             display = PlainTextDisplay()
