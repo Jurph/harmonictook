@@ -11,7 +11,6 @@ import argparse
 from functools import total_ordering
 from dataclasses import dataclass
 from abc import ABC, abstractmethod
-from statistics import mean
 
 from events import (
     Event,
@@ -379,7 +378,7 @@ class Card(object):
     def sortvalue(self) -> float:
         """Return a float used for stable deck ordering: mean hitsOn, then cost, then name."""
         value = 0.000
-        value += mean(self.hitsOn)   # Sort by mean hit value
+        value += sum(self.hitsOn) / len(self.hitsOn)   # Sort by mean hit value
         value += self.cost/100                  # Then by cost
         value += ord(str(self.name)[0])/255     # Then by pseudo-alphabetical
         return value
@@ -694,24 +693,26 @@ class TableDeck(Store):
     """The shared market; populated with six copies of each standard card plus one of each purple card."""
 
     def __init__(self):
+        # Build unsorted and sort once: Store.append re-sorts on every call. The sort is
+        # stable, so the result matches appending one card at a time.
         self.deck = []
         for _ in range(0,6):
             # Add six of every card: Name, category, cost, payout, hitsOn[], and optionally, what it multiplies
-            self.append(Blue("Wheat Field",1,1,1,[1]))
-            self.append(Blue("Ranch",2,1,1,[2]))
-            self.append(Green("Bakery",3,1,1,[2,3]))
-            self.append(Red("Cafe",4,2,1,[3]))
-            self.append(Green("Convenience Store",3,2,3,[4]))
-            self.append(Blue("Forest",5,3,1,[5]))
-            self.append(Green("Cheese Factory",6,5,3,[7],2))
-            self.append(Green("Furniture Factory",6,3,3,[8],5))
-            self.append(Blue("Mine",5,6,5,[9]))
-            self.append(Red("Family Restaurant",4,3,2,[9,10]))
-            self.append(Blue("Apple Orchard",1,3,3,[10]))
-            self.append(Green("Farmer's Market",8,2,2,[11,12],1))
-        self.append(TVStation())
-        self.append(BusinessCenter())
-        self.append(Stadium())
+            self.deck.append(Blue("Wheat Field",1,1,1,[1]))
+            self.deck.append(Blue("Ranch",2,1,1,[2]))
+            self.deck.append(Green("Bakery",3,1,1,[2,3]))
+            self.deck.append(Red("Cafe",4,2,1,[3]))
+            self.deck.append(Green("Convenience Store",3,2,3,[4]))
+            self.deck.append(Blue("Forest",5,3,1,[5]))
+            self.deck.append(Green("Cheese Factory",6,5,3,[7],2))
+            self.deck.append(Green("Furniture Factory",6,3,3,[8],5))
+            self.deck.append(Blue("Mine",5,6,5,[9]))
+            self.deck.append(Red("Family Restaurant",4,3,2,[9,10]))
+            self.deck.append(Blue("Apple Orchard",1,3,3,[10]))
+            self.deck.append(Green("Farmer's Market",8,2,2,[11,12],1))
+        self.deck.append(TVStation())
+        self.deck.append(BusinessCenter())
+        self.deck.append(Stadium())
         self.deck.sort()
 
 # The UniqueDeck will replenish the TableDeck so players are only
