@@ -325,7 +325,8 @@ class TestRecordingDisplayAndMarketState(unittest.TestCase):
     """RecordingDisplay accumulates events; Game.get_market_state returns card counts."""
 
     def test_recording_display_collects_events(self):
-        from harmonictook import RecordingDisplay, Event  # noqa: PLC0415
+        from events import Event  # noqa: PLC0415
+        from harmonictook import RecordingDisplay  # noqa: PLC0415
         rec = RecordingDisplay()
         self.assertEqual(rec.events, [])
         e1 = Event(type="roll", player="A", value=3)
@@ -415,7 +416,8 @@ class TestDisplayContract(unittest.TestCase):
         import io  # noqa: PLC0415
         from contextlib import redirect_stdout  # noqa: PLC0415
         from typing import get_args  # noqa: PLC0415
-        from harmonictook import Event, EventType, PlainTextDisplay  # noqa: PLC0415
+        from events import Event, EventType  # noqa: PLC0415
+        from harmonictook import PlainTextDisplay  # noqa: PLC0415
         all_types = set(get_args(EventType))
         silent = PlainTextDisplay.SILENT_EVENTS
         self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")
@@ -434,7 +436,8 @@ class TestDisplayContract(unittest.TestCase):
 
     def test_renderer_abc_requires_show_state(self):
         """A Renderer subclass that omits show_state cannot be instantiated."""
-        from harmonictook import Renderer, Event  # noqa: PLC0415
+        from events import Event  # noqa: PLC0415
+        from harmonictook import Renderer  # noqa: PLC0415
 
         class IncompleteDisplay(Renderer):
             def show_events(self, events: list[Event]) -> None:

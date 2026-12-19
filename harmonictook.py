@@ -12,31 +12,15 @@ from functools import total_ordering
 from dataclasses import dataclass
 from abc import ABC, abstractmethod
 from statistics import mean
-from typing import Literal
 
-
-EventType = Literal[
-    "turn_start", "roll", "reroll", "card_activates",
-    "payout", "payout_skip", "factory_count",
-    "steal", "steal_activate", "steal_target", "steal_no_target", "steal_skip",
-    "collect", "bc_activate", "bc_bot_payout", "bc_swap", "bc_no_cards", "bc_no_target", "bc_skip",
-    "bank_status", "deck_state", "buy", "buy_failed", "buy_not_found",
-    "pass", "win", "doubles_bonus",
-]
-
-
-@dataclass
-class Event:
-    """A discrete game occurrence passed from logic to a Renderer."""
-    type: EventType
-    player: str = ""        # primary player name
-    card: str = ""          # card name
-    target: str = ""        # target player name (steals, swaps)
-    value: int = 0          # die value, payout amount, or cost
-    is_doubles: bool = False
-    card_type: int = 0      # category int for factory_count events
-    message: str = ""       # fallback / pre-formatted text
-    remaining_bank: int = 0 # player's bank after a buy or failed buy
+from events import (
+    Event,
+    event_bank_status, event_bc_activate, event_bc_bot_payout, event_bc_skip, event_bc_swap,
+    event_buy, event_buy_failed, event_buy_not_found, event_card_activates, event_collect,
+    event_deck_state, event_doubles_bonus, event_factory_count, event_pass, event_payout,
+    event_payout_skip, event_reroll, event_roll, event_steal, event_steal_activate,
+    event_steal_no_target, event_steal_skip, event_steal_target, event_turn_start, event_win,
+)
 
 
 @dataclass
@@ -167,16 +151,16 @@ class Player(object):
                 self.deduct(card.cost)
                 self.deck.append(card)
                 card.owner = self
-                events.append(Event(type="buy", player=self.name, card=card.name, value=card.cost, remaining_bank=self.bank))
+                events.append(event_buy(self.name, card.name, card.cost, self.bank))
             else:
-                events.append(Event(type="buy_failed", player=self.name, card=card.name, value=card.cost, remaining_bank=self.bank))
+                events.append(event_buy_failed(self.name, card.name, card.cost, self.bank))
                 return events
         if isinstance(card, (Red, Green, Blue, TVStation, Stadium, BusinessCenter)):
             availableCards.deck.remove(card)
         elif isinstance(card, UpgradeCard):
             card.bestowPower()
         else:
-            events.append(Event(type="buy_not_found", card=name))
+            events.append(event_buy_not_found(name))
         return events
 
     def checkRemainingUpgrades(self) -> list:
@@ -455,18 +439,18 @@ class Green(Card):
                 if self.owner.hasShoppingMall and self.name == "Convenience Store":
                     payout_amount += 1
                 self.owner.deposit(payout_amount)
-                events.append(Event(type="payout", card=self.name, player=self.owner.name, value=payout_amount))
+                events.append(event_payout(self.owner.name, self.name, payout_amount))
             else:
                 subtotal = 0
                 for card in self.owner.deck.deck:
                     if card.category == self.multiplies:
                         subtotal += 1
-                events.append(Event(type="factory_count", player=self.owner.name, card_type=self.multiplies, value=subtotal))
+                events.append(event_factory_count(self.owner.name, self.multiplies, subtotal))
                 amount = self.payout * subtotal
                 self.owner.deposit(amount)
-                events.append(Event(type="payout", card=self.name, player=self.owner.name, value=amount))
+                events.append(event_payout(self.owner.name, self.name, amount))
         else:
-            events.append(Event(type="payout_skip", player=self.owner.name, card=self.name))
+            events.append(event_payout_skip(self.owner.name, self.name))
         return events
 
 class Red(Card):
@@ -494,7 +478,7 @@ class Red(Card):
             payout_amount += 1
         payout = dieroller.deduct(payout_amount)
         self.owner.deposit(payout)
-        return [Event(type="steal", card=self.name, player=self.owner.name, target=dieroller.name, value=payout)]
+        return [event_steal(self.owner.name, dieroller.name, self.name, payout)]
 
 class Blue(Card):
     """Blue card: pays the bank → card owner regardless of who rolled the dice."""
@@ -513,7 +497,7 @@ class Blue(Card):
     def trigger(self, players: list[Player]) -> list[Event]:
         """Deposit payout coins from the bank into the card owner's account."""
         self.owner.deposit(self.payout)
-        return [Event(type="payout", card=self.name, player=self.owner.name, value=self.payout)]
+        return [event_payout(self.owner.name, self.name, self.payout)]
 
 class Stadium(Card):
     """Purple card: on a 6, collects 2 coins from every player for the die-roller."""
@@ -538,7 +522,7 @@ class Stadium(Card):
                 continue
             payment = person.deduct(self.payout)
             dieroller.deposit(payment)
-            events.append(Event(type="collect", card=self.name, player=dieroller.name, target=person.name, value=payment))
+            events.append(event_collect(dieroller.name, person.name, self.name, payment))
         return events
 
 class TVStation(Card):
@@ -560,17 +544,17 @@ class TVStation(Card):
         events: list[Event] = []
         dieroller = get_die_roller(players)
         if dieroller == self.owner:
-            events.append(Event(type="steal_activate", player=self.owner.name))
+            events.append(event_steal_activate(self.owner.name))
             target = dieroller.chooseTarget(players)
             if target:
-                events.append(Event(type="steal_target", player=self.owner.name, target=target.name))
+                events.append(event_steal_target(self.owner.name, target.name))
                 payment = target.deduct(self.payout)
                 dieroller.deposit(payment)
-                events.append(Event(type="steal", card=self.name, player=self.owner.name, target=target.name, value=payment))
+                events.append(event_steal(self.owner.name, target.name, self.name, payment))
             else:
-                events.append(Event(type="steal_no_target", player=self.owner.name))
+                events.append(event_steal_no_target(self.owner.name))
         else:
-            events.append(Event(type="steal_skip"))
+            events.append(event_steal_skip())
         return events
 
 class BusinessCenter(Card):
@@ -592,7 +576,7 @@ class BusinessCenter(Card):
         events: list[Event] = []
         dieroller = get_die_roller(players)
         if self.owner == dieroller:
-            events.append(Event(type="bc_activate", player=self.owner.name))
+            events.append(event_bc_activate(self.owner.name))
             target = dieroller.chooseTarget(players)
             if target and len(target.deck.deck) > 0:
                 my_cards = [c for c in dieroller.deck.deck if not isinstance(c, UpgradeCard)]
@@ -603,21 +587,15 @@ class BusinessCenter(Card):
                 if swap_result:
                     card_to_give, card_to_take = swap_result
                     dieroller.swap(card_to_give, target, card_to_take)
-                    events.append(Event(
-                        type="bc_swap",
-                        player=dieroller.name,
-                        card=card_to_give.name,
-                        target=target.name,
-                        message=card_to_take.name,
-                    ))
+                    events.append(event_bc_swap(dieroller.name, card_to_give.name, target.name, card_to_take.name))
                 else:
                     dieroller.deposit(5)
-                    events.append(Event(type="bc_bot_payout", player=dieroller.name, value=5))
+                    events.append(event_bc_bot_payout(dieroller.name, 5))
             else:
                 dieroller.deposit(5)
-                events.append(Event(type="bc_bot_payout", player=dieroller.name, value=5))
+                events.append(event_bc_bot_payout(dieroller.name, 5))
         else:
-            events.append(Event(type="bc_skip"))
+            events.append(event_bc_skip())
         return events
 
 class UpgradeCard(Card):
@@ -1135,22 +1113,22 @@ class Game:
 
         # Pre-turn status: show coins and deck before any prompts fire
         for person in self.players:
-            emit(Event(type="bank_status", player=person.name, value=person.bank))
+            emit(event_bank_status(person.name, person.bank))
         deck_header = f"-=-=-={player.name}'s Deck=-=-=-\n"
-        emit(Event(type="deck_state", player=player.name, message=deck_header + deck_to_string(player.deck)))
+        emit(event_deck_state(player.name, deck_header + deck_to_string(player.deck)))
 
         # Die Rolling Phase
-        emit(Event(type="turn_start", player=player.name))
+        emit(event_turn_start(player.name))
         dieroll, isDoubles = player.dieroll(self.players)
         self.last_roll = dieroll
-        emit(Event(type="roll", player=player.name, value=dieroll, is_doubles=isDoubles))
+        emit(event_roll(player.name, dieroll, isDoubles))
 
         # Radio Tower re-roll option
         if player.chooseReroll(dieroll, self.players):
-            emit(Event(type="reroll", player=player.name))
+            emit(event_reroll(player.name))
             dieroll, isDoubles = player.dieroll(self.players)
             self.last_roll = dieroll
-            emit(Event(type="roll", player=player.name, value=dieroll, is_doubles=isDoubles))
+            emit(event_roll(player.name, dieroll, isDoubles))
 
         # Brief pause after roll so bot turns are readable (skip in headless/tournament runs)
         if isinstance(player, Bot) and not isinstance(display, NullDisplay):
@@ -1161,13 +1139,13 @@ class Game:
             for person in self.players:
                 for card in person.deck.deck:
                     if dieroll in card.hitsOn and isinstance(card, card_color):
-                        emit(Event(type="card_activates", player=person.name, card=card.name, value=dieroll))
+                        emit(event_card_activates(person.name, card.name, dieroll))
                         for trigger_event in card.trigger(self.players):
                             emit(trigger_event)
 
         # Post-trigger bank status: show updated coins before the buy decision
         for person in self.players:
-            emit(Event(type="bank_status", player=person.name, value=person.bank))
+            emit(event_bank_status(person.name, person.bank))
         display.show_state(self)
 
         action = player.chooseAction(self.market)
@@ -1178,7 +1156,7 @@ class Game:
                 for buy_event in player.buy(cardname, self.market):
                     emit(buy_event)
         elif action == 'pass':
-            emit(Event(type="pass", player=player.name))
+            emit(event_pass(player.name))
 
         # Brief pause after purchase/pass so bot turns are readable (skip in headless/tournament runs)
         if isinstance(player, Bot) and not isinstance(display, NullDisplay):
@@ -1201,7 +1179,7 @@ class Game:
     def _declare_winner(self, player: Player, display: Renderer) -> None:
         """Record the winner and emit the win event."""
         self.winner = player
-        display.show_events([Event(type="win", player=player.name)])
+        display.show_events([event_win(player.name)])
 
     def run(self, display: Renderer | None = None) -> None:
         """Run the game loop until a player wins."""
@@ -1218,7 +1196,7 @@ class Game:
                     self._declare_winner(turntaker, display)
                     return
                 while is_doubles and turntaker.hasAmusementPark:
-                    display.show_events([Event(type="doubles_bonus", player=turntaker.name)])
+                    display.show_events([event_doubles_bonus(turntaker.name)])
                     events = self.next_turn(display)
                     roll_events = [e for e in events if e.type == "roll"]
                     is_doubles = roll_events[-1].is_doubles if roll_events else False

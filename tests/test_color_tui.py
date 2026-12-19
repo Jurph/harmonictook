@@ -4,7 +4,8 @@
 
 import threading
 import unittest
-from harmonictook import Event, Game, HumanInput, Renderer
+from events import Event
+from harmonictook import Game, HumanInput, Renderer
 
 
 def _sample_event(event_type: str) -> Event:
@@ -223,7 +224,7 @@ class TestEventToStr(unittest.TestCase):
         """Each EventType yields text, except those in ColorTUIDisplay.SILENT_EVENTS, which yield None."""
         from typing import get_args  # noqa: PLC0415
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
-        from harmonictook import EventType  # noqa: PLC0415
+        from events import EventType  # noqa: PLC0415
         all_types = set(get_args(EventType))
         silent = ColorTUIDisplay.SILENT_EVENTS
         self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")

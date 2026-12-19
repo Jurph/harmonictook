@@ -30,6 +30,7 @@ Homepage = "https://github.com/Jurph/harmonictook"
 [tool.setuptools]
 py-modules = [
     "harmonictook",
+    "events",
     "bots",
     "strategy",
     "tournament",

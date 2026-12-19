@@ -16,8 +16,9 @@ from textual.containers import Horizontal, Vertical
 from textual.events import Key
 from textual.widgets import RichLog, Static
 
+from events import Event
 from harmonictook import (
-    Blue, Event, Game, Green, HumanInput, Red, Renderer, Stadium, TVStation, BusinessCenter,
+    Blue, Game, Green, HumanInput, Red, Renderer, Stadium, TVStation, BusinessCenter,
 )
 
 

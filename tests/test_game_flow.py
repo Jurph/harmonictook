@@ -4,7 +4,8 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Event, Game, NullDisplay, TVStation
+from events import Event
+from harmonictook import Game, NullDisplay, TVStation
 
 
 class TestGameFlow(unittest.TestCase):
