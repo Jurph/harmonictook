@@ -410,6 +410,28 @@ class TestDisplayContract(unittest.TestCase):
         self.assertIn("Market", output)
         self.assertIn("Wheat Field", output)
 
+    def test_plain_text_prints_every_event_type_unless_declared_silent(self):
+        """Each EventType prints a line, except those in PlainTextDisplay.SILENT_EVENTS, which print nothing."""
+        import io  # noqa: PLC0415
+        from contextlib import redirect_stdout  # noqa: PLC0415
+        from typing import get_args  # noqa: PLC0415
+        from harmonictook import Event, EventType, PlainTextDisplay  # noqa: PLC0415
+        all_types = set(get_args(EventType))
+        silent = PlainTextDisplay.SILENT_EVENTS
+        self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")
+        display = PlainTextDisplay()
+        for t in sorted(all_types):
+            with self.subTest(event_type=t):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    display.show_events([Event(type=t, player="Alice", card="Wheat Field", target="Bob",
+                                               value=3, is_doubles=True, card_type=1,
+                                               message="sample message", remaining_bank=5)])
+                if t in silent:
+                    self.assertEqual(buf.getvalue(), "")
+                else:
+                    self.assertTrue(buf.getvalue().strip(), f"{t!r} prints nothing and is not declared silent")
+
     def test_renderer_abc_requires_show_state(self):
         """A Renderer subclass that omits show_state cannot be instantiated."""
         from harmonictook import Renderer, Event  # noqa: PLC0415

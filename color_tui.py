@@ -275,6 +275,8 @@ def _market_markup(game: Game) -> str:
 def _event_to_str(event: Event) -> str | None:  # noqa: C901
     """Convert a game Event to a log string, or None if the event is silent in the TUI."""
     t = event.type
+    if t in ColorTUIDisplay.SILENT_EVENTS:
+        return None
     if t == "turn_start":
         return f"--- {event.player}'s turn ---"
     if t == "roll":
@@ -300,8 +302,6 @@ def _event_to_str(event: Event) -> str | None:  # noqa: C901
         return "No valid targets for TV Station."
     if t == "steal_skip":
         return "TV Station doesn't activate (not die roller's turn)."
-    if t == "collect":
-        return None  # Stadium collects are silent
     if t == "bc_activate":
         return f"{event.player} activates Business Center!"
     if t == "bc_bot_payout":
@@ -314,10 +314,6 @@ def _event_to_str(event: Event) -> str | None:  # noqa: C901
         return "No valid swap target."
     if t == "bc_skip":
         return "Business Center doesn't activate (not die roller's turn)."
-    if t == "bank_status":
-        return None  # panel shows coin totals visually; log entry is redundant noise
-    if t == "deck_state":
-        return None  # panel shows deck state visually; no log entry needed
     if t == "buy":
         return (f"{event.player} bought {event.card} for {event.value} coins, "
                 f"and now has {event.remaining_bank} coins.")
@@ -584,6 +580,10 @@ class ColorTUIDisplay(Renderer, HumanInput):
 
     See docs/color-tui-plan.md for the build plan.
     """
+
+    # Event types deliberately kept out of the EventLog; every other EventType must log a line.
+    # The player panels already show coin totals (bank_status) and decks (deck_state).
+    SILENT_EVENTS: frozenset[str] = frozenset({"collect", "bank_status", "deck_state"})
 
     def __init__(self, app: HarmonicTookApp | None = None) -> None:
         self.app = app

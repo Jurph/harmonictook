@@ -7,6 +7,12 @@ import unittest
 from harmonictook import Event, Game, HumanInput, Renderer
 
 
+def _sample_event(event_type: str) -> Event:
+    """An Event of the given type with every field populated, for render-coverage tests."""
+    return Event(type=event_type, player="Alice", card="Wheat Field", target="Bob", value=3,  # type: ignore[arg-type]
+                 is_doubles=True, card_type=1, message="sample message", remaining_bank=5)
+
+
 class TestColorTUIDisplaySkeleton(unittest.TestCase):
     """ColorTUIDisplay satisfies the Renderer and HumanInput ABCs and fails loudly without an app."""
 
@@ -213,13 +219,21 @@ class TestEventToStr(unittest.TestCase):
         result = self.to_str(Event(type="pass", player="Bob"))
         self.assertIn("Bob", result)
 
-    def test_collect_is_silent(self):
-        """Stadium collect events return None — they are silent in the TUI."""
-        self.assertIsNone(self.to_str(Event(type="collect", player="Alice", value=2)))
-
-    def test_deck_state_is_silent(self):
-        """Deck state events return None — the panel shows deck state visually."""
-        self.assertIsNone(self.to_str(Event(type="deck_state", message="some table")))
+    def test_every_event_type_logs_a_line_unless_declared_silent(self):
+        """Each EventType yields text, except those in ColorTUIDisplay.SILENT_EVENTS, which yield None."""
+        from typing import get_args  # noqa: PLC0415
+        from color_tui import ColorTUIDisplay  # noqa: PLC0415
+        from harmonictook import EventType  # noqa: PLC0415
+        all_types = set(get_args(EventType))
+        silent = ColorTUIDisplay.SILENT_EVENTS
+        self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")
+        for t in sorted(all_types):
+            with self.subTest(event_type=t):
+                result = self.to_str(_sample_event(t))
+                if t in silent:
+                    self.assertIsNone(result)
+                else:
+                    self.assertTrue(result, f"{t!r} renders nothing and is not declared silent")
 
     def test_unknown_event_type_is_silent(self):
         """Unrecognised event types return None rather than raising."""

@@ -888,9 +888,13 @@ class HumanInput(ABC):
 class PlainTextDisplay(Renderer, HumanInput):
     """Renders game events to the terminal via print(). No dependencies beyond stdlib."""
 
+    # Event types deliberately not printed; every other EventType must print something.
+    SILENT_EVENTS: frozenset[str] = frozenset({"collect"})  # Stadium collects are summarized by bank_status
+
     def show_events(self, events: list[Event]) -> None:
         for event in events:
-            self._render(event)
+            if event.type not in self.SILENT_EVENTS:
+                self._render(event)
 
     def show_state(self, game: Game) -> None:
         """Print a one-line summary per player and a market listing."""
@@ -929,8 +933,6 @@ class PlainTextDisplay(Renderer, HumanInput):
             print("No valid targets for TV Station.")
         elif t == "steal_skip":
             print("TV Station doesn't activate (not die roller's turn).")
-        elif t == "collect":
-            pass  # Stadium collects are silent
         elif t == "bc_activate":
             print(f"{event.player} activates Business Center!")
         elif t == "bc_bot_payout":
