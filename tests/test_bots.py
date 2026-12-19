@@ -120,16 +120,11 @@ class TestBots(unittest.TestCase):
         choice = thoughtful.chooseCard([wheat, radio, mine, cafe])
         self.assertEqual(choice, "Radio Tower")
 
-    def testBotChooseCardMocked(self):
-        """Verify Bot.chooseCard() delegates card selection to random.choice."""
-        testbot = self.testbot
-        ranch = Blue("Ranch", 2, 1, 1, [2])
-        wheat = Blue("Wheat Field", 1, 1, 1, [1])
-        mine  = Blue("Mine", 5, 6, 5, [9])
-        options = [ranch, wheat, mine]
-        with patch('harmonictook.random.choice', return_value=ranch):
-            result = testbot.chooseCard(options)
-        self.assertEqual(result, 'Ranch')
+    def testBotChooseCardReturnsAnOfferedCardName(self):
+        """Bot.chooseCard() answers with the name of one of the offered cards, not a Card."""
+        options = [Blue("Ranch", 2, 1, 1, [2]), Blue("Wheat Field", 1, 1, 1, [1]), Blue("Mine", 5, 6, 5, [9])]
+        for _ in range(20):
+            self.assertIn(self.testbot.chooseCard(options), {"Ranch", "Wheat Field", "Mine"})
 
     def testThoughtfulBotChooseDice(self):
         """ThoughtfulBot picks dice by expected own-turn income.
