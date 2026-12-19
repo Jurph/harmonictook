@@ -917,10 +917,6 @@ class PlainTextDisplay(Renderer, HumanInput):
             print(f"{event.player} gets {event.value} coins (no swap).")
         elif t == "bc_swap":
             print(f"Swapped {event.card} for {event.target}'s {event.target_card}.")
-        elif t == "bc_no_cards":
-            print("Not enough swappable cards.")
-        elif t == "bc_no_target":
-            print("No valid swap target.")
         elif t == "bc_skip":
             print("Business Center doesn't activate (not die roller's turn).")
         elif t == "bank_status":

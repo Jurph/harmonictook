@@ -309,10 +309,6 @@ def _event_to_str(event: Event) -> str | None:  # noqa: C901
         return f"{event.player} gets {event.value} coins (no swap)."
     if t == "bc_swap":
         return f"Swapped {event.card} for {event.target}'s {event.target_card}."
-    if t == "bc_no_cards":
-        return "Not enough swappable cards."
-    if t == "bc_no_target":
-        return "No valid swap target."
     if t == "bc_skip":
         return "Business Center doesn't activate (not die roller's turn)."
     if t == "buy":

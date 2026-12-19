@@ -22,7 +22,7 @@ EventType = Literal[
     "turn_start", "roll", "reroll", "card_activates",
     "payout", "payout_skip", "factory_count",
     "steal", "steal_activate", "steal_target", "steal_no_target", "steal_skip",
-    "collect", "bc_activate", "bc_bot_payout", "bc_swap", "bc_no_cards", "bc_no_target", "bc_skip",
+    "collect", "bc_activate", "bc_bot_payout", "bc_swap", "bc_skip",
     "bank_status", "deck_state", "buy", "buy_failed", "buy_not_found",
     "pass", "win", "doubles_bonus",
 ]
@@ -163,16 +163,6 @@ def event_bc_swap(swapper: str, gave: str, partner: str, took: str) -> Event:
 def event_bc_bot_payout(recipient: str, amount: int) -> Event:
     """No swap happens; the Business Center pays recipient instead. recipient → ``player``, amount → ``value``."""
     return Event(type="bc_bot_payout", player=recipient, value=amount)
-
-
-def event_bc_no_cards() -> Event:
-    """Not enough swappable cards for a Business Center swap."""
-    return Event(type="bc_no_cards")
-
-
-def event_bc_no_target() -> Event:
-    """No valid partner for a Business Center swap."""
-    return Event(type="bc_no_target")
 
 
 def event_bc_skip() -> Event:
