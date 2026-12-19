@@ -5,7 +5,7 @@
 import threading
 import unittest
 from events import Event
-from harmonictook import Game, HumanInput, Renderer
+from harmonictook import Game, Human, HumanInput, Renderer
 
 
 def _sample_event(event_type: str) -> Event:
@@ -15,48 +15,62 @@ def _sample_event(event_type: str) -> Event:
                  target_card="Forest")
 
 
+def _static_app(game: Game):
+    """A HarmonicTookApp showing game without starting the game worker thread."""
+    from color_tui import HarmonicTookApp  # noqa: PLC0415
+    return HarmonicTookApp(make_game=lambda prompter: game, autoplay=False)
+
+
+def _ask_in_thread(fn, *args):
+    """Call fn(*args) on a worker thread (blocking prompts must not run on the UI thread).
+
+    Returns the thread and a list that receives fn's return value once it answers.
+    """
+    answers: list = []
+    thread = threading.Thread(target=lambda: answers.append(fn(*args)), daemon=True)
+    thread.start()
+    return thread, answers
+
+
+class _FakeBridge:
+    """A TUIBridge without Textual: answers every pick_one with options[pick_index]."""
+
+    def __init__(self, pick_index: int) -> None:
+        self.pick_index = pick_index
+
+    def render_events(self, events: list) -> None:
+        pass
+
+    def render_state(self, game: Game) -> None:
+        pass
+
+    def render_info(self, content: str) -> None:
+        pass
+
+    def ask_pick_one(self, options: list, formatter) -> object:
+        return options[self.pick_index]
+
+    def ask_confirm(self, prompt: str) -> bool:
+        return False
+
+
 class TestColorTUIDisplaySkeleton(unittest.TestCase):
-    """ColorTUIDisplay satisfies the Renderer and HumanInput ABCs and fails loudly without an app."""
+    """ColorTUIDisplay satisfies the Renderer and HumanInput ABCs and works through any TUIBridge."""
 
     def setUp(self):
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
         self.cls = ColorTUIDisplay
-
-    def test_can_be_instantiated(self):
-        """ColorTUIDisplay() constructs without error — ABC is fully satisfied."""
-        instance = self.cls()
-        self.assertIsNotNone(instance)
 
     def test_is_renderer_and_human_input(self):
         """ColorTUIDisplay renders and takes input: main() hands it to humans as their prompter."""
         self.assertTrue(issubclass(self.cls, Renderer))
         self.assertTrue(issubclass(self.cls, HumanInput))
 
-    def test_show_events_raises_runtime_error_without_app(self):
-        """show_events() raises RuntimeError when no app has been connected."""
-        with self.assertRaises(RuntimeError):
-            self.cls().show_events([Event(type="roll", player="A", value=3)])
-
-    def test_show_state_raises_runtime_error_without_app(self):
-        """show_state() raises RuntimeError when no app has been connected."""
-        game = Game(players=2)
-        with self.assertRaises(RuntimeError):
-            self.cls().show_state(game)
-
-    def test_pick_one_raises_runtime_error_without_app(self):
-        """pick_one() raises RuntimeError when no app has been connected."""
-        with self.assertRaises(RuntimeError):
-            self.cls().pick_one(["a", "b"])
-
-    def test_confirm_raises_runtime_error_without_app(self):
-        """confirm() raises RuntimeError when no app has been connected."""
-        with self.assertRaises(RuntimeError):
-            self.cls().confirm("Continue?")
-
-    def test_show_info_raises_runtime_error_without_app(self):
-        """show_info() raises RuntimeError when no app has been connected."""
-        with self.assertRaises(RuntimeError):
-            self.cls().show_info("hello")
+    def test_human_decides_through_display_backed_by_any_bridge(self):
+        """A Human prompted by a ColorTUIDisplay gets the bridge's answer, with no Textual app running."""
+        human = Human(name="Ann", prompter=self.cls(_FakeBridge(pick_index=1)))
+        human.hasTrainStation = True
+        self.assertEqual(human.chooseDice(), 2)
 
     def test_import_does_not_open_terminal(self):
         """Importing color_tui must not launch a Textual app or touch the terminal.
@@ -324,9 +338,9 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_state_sets_market_text(self):
         """Market panel content contains real card names after update_state()."""
-        from color_tui import HarmonicTookApp, MarketPanel  # noqa: PLC0415
+        from color_tui import MarketPanel  # noqa: PLC0415
         game = Game(players=2)
-        app = HarmonicTookApp(game=game)
+        app = _static_app(game)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             content = self._panel_content(app.query_one(MarketPanel))
@@ -335,9 +349,9 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_state_sets_player_names(self):
         """Each PlayerPanel contains the corresponding player's name."""
-        from color_tui import HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+        from color_tui import PlayerPanel  # noqa: PLC0415
         game = Game(players=2)
-        app = HarmonicTookApp(game=game)
+        app = _static_app(game)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             panels = list(app.query(PlayerPanel))
@@ -346,10 +360,10 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_state_sets_coin_count(self):
         """PlayerPanel reflects the player's current bank balance."""
-        from color_tui import HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+        from color_tui import PlayerPanel  # noqa: PLC0415
         game = Game(players=2)
         game.players[0].deposit(7)
-        app = HarmonicTookApp(game=game)
+        app = _static_app(game)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             content = self._panel_content(list(app.query(PlayerPanel))[0])
@@ -357,10 +371,10 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_state_marks_active_player(self):
         """The panel for the current player carries the 'active' CSS class."""
-        from color_tui import HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+        from color_tui import PlayerPanel  # noqa: PLC0415
         game = Game(players=3)
         game.current_player_index = 1
-        app = HarmonicTookApp(game=game)
+        app = _static_app(game)
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             panels = list(app.query(PlayerPanel))
@@ -370,19 +384,19 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_state_panel_count_matches_player_count(self):
         """Exactly N PlayerPanels are created for an N-player game."""
-        from color_tui import HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+        from color_tui import PlayerPanel  # noqa: PLC0415
         for n in (2, 3, 4):
             with self.subTest(players=n):
-                app = HarmonicTookApp(game=Game(players=n))
+                app = _static_app(Game(players=n))
                 async with app.run_test(size=(120, 40)):
                     self.assertEqual(len(app.query(PlayerPanel)), n)
 
     async def test_show_state_via_display_updates_market(self):
-        """ColorTUIDisplay.show_state() delegates to app.update_state()."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay, MarketPanel  # noqa: PLC0415
+        """The app's ColorTUIDisplay.show_state() refreshes the market panel."""
+        from color_tui import MarketPanel  # noqa: PLC0415
         game = Game(players=2)
-        app = HarmonicTookApp(game=game)
-        display = ColorTUIDisplay(app=app)
+        app = _static_app(game)
+        display = app.game_display
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             game.players[0].deposit(10)  # mutate state
@@ -446,11 +460,10 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(app.query_one(EventLog).lines), before + 2)
 
     async def test_show_events_via_display_appends_to_log(self):
-        """ColorTUIDisplay.show_events() routes through add_events() to the log."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay, EventLog  # noqa: PLC0415
-        game = Game(players=2)
-        app = HarmonicTookApp(game=game)
-        display = ColorTUIDisplay(app=app)
+        """The app's ColorTUIDisplay.show_events() appends to the EventLog."""
+        from color_tui import EventLog  # noqa: PLC0415
+        app = _static_app(Game(players=2))
+        display = app.game_display
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
             before = len(app.query_one(EventLog).lines)
@@ -461,82 +474,13 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
 
 
 class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
-    """pick_one(), confirm(), and show_info() use the threading.Event bridge."""
-
-    def _line_text(self, log: object) -> str:
-        return " ".join(
-            "".join(seg.text for seg in strip) for strip in log.lines  # type: ignore[attr-defined]
-        )
-
-    async def test_pick_one_returns_selected_item(self):
-        """pick_one() in a background thread returns the item resolved by resolve_bridge()."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay  # noqa: PLC0415
-        game = Game(players=2)
-        display = ColorTUIDisplay()
-        app = HarmonicTookApp(game=game, display=display)
-        options = ["Buy Ranch", "Pass"]
-        result_holder: list = []
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            def worker() -> None:
-                result_holder.append(display.pick_one(options))
-
-            t = threading.Thread(target=worker, daemon=True)
-            t.start()
-            await pilot.pause(0.1)   # let the worker block on bridge_event
-            app.resolve_bridge(options[1])
-            t.join(timeout=2.0)
-
-        self.assertEqual(result_holder, ["Pass"])
-
-    async def test_confirm_returns_true_for_truthy_value(self):
-        """confirm() in a background thread returns True when resolved with a truthy value."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay  # noqa: PLC0415
-        game = Game(players=2)
-        display = ColorTUIDisplay()
-        app = HarmonicTookApp(game=game, display=display)
-        result_holder: list = []
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            def worker() -> None:
-                result_holder.append(display.confirm("Roll two dice?"))
-
-            t = threading.Thread(target=worker, daemon=True)
-            t.start()
-            await pilot.pause(0.1)
-            app.resolve_bridge(True)
-            t.join(timeout=2.0)
-
-        self.assertEqual(result_holder, [True])
-
-    async def test_confirm_returns_false_for_falsy_value(self):
-        """confirm() returns False when resolved with a falsy value."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay  # noqa: PLC0415
-        game = Game(players=2)
-        display = ColorTUIDisplay()
-        app = HarmonicTookApp(game=game, display=display)
-        result_holder: list = []
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            def worker() -> None:
-                result_holder.append(display.confirm("Re-roll?"))
-
-            t = threading.Thread(target=worker, daemon=True)
-            t.start()
-            await pilot.pause(0.1)
-            app.resolve_bridge(False)
-            t.join(timeout=2.0)
-
-        self.assertEqual(result_holder, [False])
+    """The app's TUIBridge methods cross between the game worker thread and the UI thread."""
 
     async def test_show_info_writes_to_event_log(self):
-        """show_info() writes content to the EventLog via the Textual thread."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay, EventLog  # noqa: PLC0415
-        game = Game(players=2)
-        # Pass app= directly so display.app is set but the game worker is NOT started
-        # (no display= arg to HarmonicTookApp, so on_mount() skips threading.Thread).
-        app = HarmonicTookApp(game=game)
-        display = ColorTUIDisplay(app=app)
+        """show_info() writes content to the EventLog."""
+        from color_tui import EventLog  # noqa: PLC0415
+        app = _static_app(Game(players=2))
+        display = app.game_display
 
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
@@ -545,12 +489,21 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(len(app.query_one(EventLog).lines), before + 1)
 
+    async def test_blocking_prompt_on_ui_thread_raises_instead_of_deadlocking(self):
+        """pick_one()/confirm() on the Textual event loop raise RuntimeError rather than hang."""
+        from color_tui import HarmonicTookApp  # noqa: PLC0415
+        app = HarmonicTookApp()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            with self.assertRaises(RuntimeError):
+                app.game_display.pick_one(["A", "B"])
+            with self.assertRaises(RuntimeError):
+                app.game_display.confirm("Continue?")
+
     async def test_bot_game_worker_logs_events(self):
         """A bot-only game started via HarmonicTookApp produces event log entries."""
-        from color_tui import HarmonicTookApp, ColorTUIDisplay, EventLog  # noqa: PLC0415
-        game = Game(players=2)
-        display = ColorTUIDisplay()
-        app = HarmonicTookApp(game=game, display=display)
+        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        app = HarmonicTookApp(make_game=lambda prompter: Game(players=2))
 
         async with app.run_test(size=(120, 40)) as pilot:
             # Worker thread started by on_mount(); let it run a few turns
@@ -561,191 +514,119 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
 
 
 class TestHumanKeyHandling(unittest.IsolatedAsyncioTestCase):
-    """Keypresses in pick_one and confirm modes resolve the bridge correctly."""
+    """Keypresses answer the pending pick_one/confirm prompt, which a worker thread is blocked on."""
 
-    async def _app_with_game(self):
-        """Return a fresh HarmonicTookApp with no worker thread."""
+    def _app(self):
         from color_tui import HarmonicTookApp  # noqa: PLC0415
-        # No display= arg → on_mount() skips the worker thread
-        return HarmonicTookApp(game=Game(players=2))
+        return HarmonicTookApp()
 
     def _io_panel_content(self, app: object) -> str:
         from color_tui import IOPanel  # noqa: PLC0415
         panel = app.query_one(IOPanel)  # type: ignore[attr-defined]
         return str(getattr(panel, "_Static__content", ""))
 
-    async def test_number_and_enter_resolve_pick_one(self):
-        """Typing a digit and pressing Enter resolves pick_one with the matching option."""
-        app = await self._app_with_game()
-        options = ["Wheat Field", "Ranch", "Pass"]
+    async def _press(self, pilot, *keys: str) -> None:
+        for key in keys:
+            await pilot.press(key)
+        await pilot.pause()
 
+    async def _pick(self, options: list, *keys: str) -> list:
+        """Ask pick_one(options) on a worker thread, press keys, and return what it answered."""
+        app = self._app()
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.press("2")
-            await pilot.press("enter")
-            await pilot.pause()
+            thread, answers = _ask_in_thread(app.game_display.pick_one, options)
+            await pilot.pause(0.1)
+            await self._press(pilot, *keys)
+            thread.join(timeout=2.0)
+        return answers
 
-        self.assertEqual(app._bridge_result, "Ranch")
+    async def test_number_and_enter_resolve_pick_one(self):
+        """Typing a digit and pressing Enter makes pick_one return the matching option."""
+        self.assertEqual(await self._pick(["Wheat Field", "Ranch", "Pass"], "2", "enter"), ["Ranch"])
 
     async def test_multi_digit_and_enter_resolve_pick_one(self):
-        """Typing a two-digit number and Enter resolves pick_one with option[idx]."""
-        app = await self._app_with_game()
+        """Typing a two-digit number and Enter returns option[idx]."""
         options = [f"Option {i}" for i in range(1, 12)]   # 11 options
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.press("1")
-            await pilot.press("1")
-            await pilot.press("enter")
-            await pilot.pause()
-
-        self.assertEqual(app._bridge_result, "Option 11")
+        self.assertEqual(await self._pick(options, "1", "1", "enter"), ["Option 11"])
 
     async def test_backspace_corrects_buffer(self):
-        """Backspace removes the last typed digit; Enter resolves with the corrected index."""
-        app = await self._app_with_game()
-        options = ["A", "B", "C"]
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.press("2")
-            await pilot.press("backspace")
-            await pilot.press("3")
-            await pilot.press("enter")
-            await pilot.pause()
-
-        self.assertEqual(app._bridge_result, "C")
-
-    async def test_out_of_range_entry_does_not_resolve(self):
-        """Entering a number larger than the option count does not resolve the bridge."""
-        app = await self._app_with_game()
-        options = ["A", "B"]
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.press("9")
-            await pilot.press("enter")
-            await pilot.pause()
-
-        self.assertIsNone(app._bridge_result)
-
-    async def test_y_resolves_confirm_true(self):
-        """Pressing 'y' when in confirm mode resolves the bridge with True."""
-        app = await self._app_with_game()
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_confirm_prompt("Roll two dice?")
-            await pilot.press("y")
-            await pilot.pause()
-
-        self.assertIs(app._bridge_result, True)
-
-    async def test_n_resolves_confirm_false(self):
-        """Pressing 'n' when in confirm mode resolves the bridge with False."""
-        app = await self._app_with_game()
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_confirm_prompt("Re-roll?")
-            await pilot.press("n")
-            await pilot.pause()
-
-        self.assertIs(app._bridge_result, False)
-
-    async def test_keys_ignored_when_bridge_is_idle(self):
-        """Number and letter keys do nothing when no bridge request is active."""
-        app = await self._app_with_game()
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            # _bridge_mode is None — keypresses must not call resolve_bridge()
-            await pilot.press("1")
-            await pilot.press("y")
-            await pilot.press("enter")
-            await pilot.pause()
-
-        self.assertIsNone(app._bridge_result)
-
-    async def test_enter_with_empty_buffer_does_nothing(self):
-        """Pressing Enter before typing any digits does not resolve the bridge."""
-        app = await self._app_with_game()
-        options = ["A", "B", "C"]
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.press("enter")   # buffer is "" → int("") raises ValueError
-            await pilot.pause()
-
-        self.assertIsNone(app._bridge_result)
-
-    async def test_backspace_on_empty_buffer_is_safe(self):
-        """Backspace when the buffer is already empty does not raise or leave stale state."""
-        app = await self._app_with_game()
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(["A", "B"], str)
-            await pilot.press("backspace")
-            await pilot.press("backspace")
-            await pilot.pause()
-
-        self.assertIsNone(app._bridge_result)
-        self.assertEqual(app._key_buffer, "")
-
-    async def test_io_panel_shows_options_after_show_prompt(self):
-        """IOPanel content includes numbered option labels after show_prompt()."""
-        app = await self._app_with_game()
-        options = ["Buy Ranch", "Pass", "Show cards"]
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.pause()
-            content = self._io_panel_content(app)
-
-        for i, opt in enumerate(options, 1):
-            self.assertIn(f"{i}.", content)
-            self.assertIn(opt, content)
-
-    async def test_io_panel_shows_buffer_as_user_types(self):
-        """IOPanel reflects the accumulated digit buffer after each keypress."""
-        app = await self._app_with_game()
-
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.show_prompt(["A", "B", "C", "D", "E",
-                             "F", "G", "H", "I", "J", "K"], str)  # 11 options → 2-digit cap
-            await pilot.press("1")
-            await pilot.pause()
-            after_one = self._io_panel_content(app)
-            await pilot.press("1")
-            await pilot.pause()
-            after_two = self._io_panel_content(app)
-
-        self.assertIn("1", after_one)    # buffer shows "1" after first digit
-        self.assertIn("11", after_two)   # buffer shows "11" after second digit
+        """Backspace removes the last typed digit; Enter answers with the corrected index."""
+        self.assertEqual(await self._pick(["A", "B", "C"], "2", "backspace", "3", "enter"), ["C"])
 
     async def test_extra_digits_rejected_after_cap(self):
         """Once the buffer hits its digit cap, further digits are ignored."""
-        app = await self._app_with_game()
-        options = ["A", "B", "C"]   # 3 options → max 1 digit
+        # 3 options → 1-digit cap: "12" is held as "1", so the answer is option 1.
+        self.assertEqual(await self._pick(["A", "B", "C"], "1", "2", "enter"), ["A"])
 
+    async def test_invalid_entries_leave_prompt_waiting_for_a_valid_one(self):
+        """Out-of-range numbers, Enter on an empty buffer, and Backspace on an empty buffer don't answer."""
+        cases = {
+            "out of range": ("9", "enter", "backspace"),
+            "enter on empty buffer": ("enter",),
+            "backspace on empty buffer": ("backspace", "backspace"),
+        }
+        for label, invalid_keys in cases.items():
+            with self.subTest(label):
+                app = self._app()
+                async with app.run_test(size=(120, 40)) as pilot:
+                    await pilot.pause()
+                    thread, answers = _ask_in_thread(app.game_display.pick_one, ["A", "B"])
+                    await pilot.pause(0.1)
+                    await self._press(pilot, *invalid_keys)
+                    self.assertTrue(thread.is_alive(), "an invalid entry answered the prompt")
+                    await self._press(pilot, "2", "enter")
+                    thread.join(timeout=2.0)
+                self.assertEqual(answers, ["B"])
+
+    async def test_y_and_n_answer_confirm(self):
+        """'y' makes confirm return True; 'n' makes it return False."""
+        for key, expected in (("y", True), ("n", False)):
+            with self.subTest(key=key):
+                app = self._app()
+                async with app.run_test(size=(120, 40)) as pilot:
+                    await pilot.pause()
+                    thread, answers = _ask_in_thread(app.game_display.confirm, "Roll two dice?")
+                    await pilot.pause(0.1)
+                    await self._press(pilot, key)
+                    thread.join(timeout=2.0)
+                self.assertEqual(answers, [expected])
+
+    async def test_keys_before_a_prompt_do_not_answer_it(self):
+        """Keys pressed while nothing is being asked are not applied to the next prompt."""
+        app = self._app()
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
-            app.show_prompt(options, str)
-            await pilot.press("1")   # accepted
-            await pilot.press("2")   # rejected — already at 1-digit cap
-            await pilot.press("enter")
-            await pilot.pause()
+            await self._press(pilot, "1", "y", "enter")
+            thread, answers = _ask_in_thread(app.game_display.pick_one, ["A", "B"])
+            await pilot.pause(0.1)
+            self.assertTrue(thread.is_alive(), "stale keys answered the prompt")
+            await self._press(pilot, "2", "enter")
+            thread.join(timeout=2.0)
+        self.assertEqual(answers, ["B"])
 
-        # Buffer held "1" (not "12"), so option index 0 = "A"
-        self.assertEqual(app._bridge_result, "A")
+    async def test_io_panel_shows_options_and_typed_digits(self):
+        """While pick_one waits, the IOPanel lists numbered options and echoes the digits typed."""
+        options = [f"Option {i}" for i in range(1, 12)]   # 11 options → 2-digit cap
+        app = self._app()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            thread, answers = _ask_in_thread(app.game_display.pick_one, options)
+            await pilot.pause(0.1)
+            listing = self._io_panel_content(app)
+            await self._press(pilot, "1")
+            after_one = self._io_panel_content(app)
+            await self._press(pilot, "1")
+            after_two = self._io_panel_content(app)
+            await self._press(pilot, "enter")
+            thread.join(timeout=2.0)
+
+        for i, opt in enumerate(options, 1):
+            self.assertIn(f"{i}.", listing)
+            self.assertIn(opt, listing)
+        self.assertIn("> 1_", after_one)
+        self.assertIn("> 11_", after_two)
+        self.assertEqual(answers, ["Option 11"])
 
 
 if __name__ == "__main__":

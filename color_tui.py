@@ -3,12 +3,12 @@
 # color_tui.py — ColorTUIDisplay: full-screen Textual TUI for Harmonic Took.
 #
 # Requires: pip install "harmonictook[tui]"  (textual and rich)
-# See docs/color-tui-plan.md for the incremental implementation plan.
 
 from __future__ import annotations
 
 import asyncio
 import threading
+from typing import Callable, Protocol
 
 from rich.markup import escape
 from textual.app import App, ComposeResult
@@ -341,21 +341,26 @@ class HarmonicTookApp(App):
     #bottom-area { height: 1fr; }
     """
 
-    def __init__(self, game: Game | None = None,
-                 display: ColorTUIDisplay | None = None) -> None:
+    def __init__(self, make_game: Callable[[HumanInput], Game] | None = None,
+                 autoplay: bool = True) -> None:
+        """Build the app, its ColorTUIDisplay, and (if make_game is given) the game.
+
+        make_game receives the app's display as the prompter for human players and
+        returns the Game to play. Without it the app shows a placeholder layout.
+        autoplay=False renders the game without starting the game worker thread.
+        """
         super().__init__()
-        self.game = game
-        self._game_display = display
-        self._bridge_event = threading.Event()
-        self._bridge_result: object = None
-        self._bridge_mode: str | None = None   # "pick_one" | "confirm" | None
-        self._bridge_options: list = []
+        self._answer_ready = threading.Event()
+        self._answer: object = None
+        self._prompt_mode: str | None = None   # "pick_one" | "confirm" | None
+        self._prompt_options: list = []
         self._key_buffer: str = ""
         self._last_prompt: str = ""
         self._prompt_formatter: callable = str
+        self._autoplay = autoplay
         self.new_match_requested: bool = False
-        if display is not None:
-            display.app = self
+        self.game_display = ColorTUIDisplay(self)
+        self.game: Game | None = make_game(self.game_display) if make_game is not None else None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="main"):
@@ -381,7 +386,7 @@ class HarmonicTookApp(App):
     def on_mount(self) -> None:
         if self.game is not None:
             self.update_state(self.game)
-            if self._game_display is not None:
+            if self._autoplay:
                 threading.Thread(target=self._game_worker, daemon=True).start()
         else:
             log = self.query_one(EventLog)
@@ -424,10 +429,8 @@ class HarmonicTookApp(App):
         _MENU = ["Rematch", "New Match", "Quit"]
         try:
             while True:
-                self.game.run(display=self._game_display)  # type: ignore[arg-type]
-                choice = self._game_display.pick_one(  # type: ignore[union-attr]
-                    _MENU, prompt="Play again? "
-                )
+                self.game.run(display=self.game_display)  # type: ignore[union-attr]
+                choice = self.game_display.pick_one(_MENU, prompt="Play again? ")
                 if choice == "Rematch":
                     self.game.reset()
                     self.call_from_thread(self.query_one(EventLog).clear)
@@ -439,28 +442,87 @@ class HarmonicTookApp(App):
         except Exception:  # noqa: BLE001
             pass
 
-    def show_prompt(self, options: list, formatter: callable) -> None:
+    # ── TUIBridge: thread-safe entry points used by ColorTUIDisplay ──────────────
+
+    def render_events(self, events: list[Event]) -> None:
+        """Append renderable events to the EventLog from any thread."""
+        self._on_ui(self.add_events, events)
+
+    def render_state(self, game: Game) -> None:
+        """Refresh the market and player panels from any thread."""
+        self._on_ui(self.update_state, game)
+
+    def render_info(self, content: str) -> None:
+        """Write informational text to the EventLog from any thread."""
+        self._on_ui(self._write_info, content)
+
+    def ask_pick_one(self, options: list, formatter: callable) -> object:
+        """Show a numbered menu and block until the player picks; return the chosen item.
+
+        Must run on a worker thread: the app's own thread is the one that reads the keys.
+        """
+        self._refuse_ui_thread("ask_pick_one")
+        self._answer_ready.clear()
+        self.call_from_thread(self._show_prompt, options, formatter)
+        self._answer_ready.wait()
+        return self._answer
+
+    def ask_confirm(self, prompt: str) -> bool:
+        """Show a yes/no prompt and block until the player answers.
+
+        Must run on a worker thread: the app's own thread is the one that reads the keys.
+        """
+        self._refuse_ui_thread("ask_confirm")
+        self._answer_ready.clear()
+        self.call_from_thread(self._show_confirm_prompt, prompt)
+        self._answer_ready.wait()
+        return bool(self._answer)
+
+    @staticmethod
+    def _refuse_ui_thread(method: str) -> None:
+        """Raise instead of deadlocking when a blocking prompt is requested on the UI thread."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return  # no event loop in this thread: a worker thread, safe to block
+        raise RuntimeError(
+            f"HarmonicTookApp.{method}() blocks until a key is pressed, so it must run on the "
+            "game worker thread, not the Textual event loop (which would never see the key)"
+        )
+
+    def _on_ui(self, fn: callable, /, *args: object) -> None:
+        """Run fn(*args) on the UI thread: directly if already there, else via call_from_thread()."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            self.call_from_thread(fn, *args)
+            return
+        fn(*args)
+
+    # ── Prompt state (UI thread only) ────────────────────────────────────────────
+
+    def _show_prompt(self, options: list, formatter: callable) -> None:
         """Update IOPanel with a numbered choice list and enter pick_one mode."""
-        self._bridge_options = list(options)
+        self._prompt_options = list(options)
         self._prompt_formatter = formatter
-        self._bridge_mode = "pick_one"
+        self._prompt_mode = "pick_one"
         self._key_buffer = ""
         self._refresh_io_panel()
 
-    def show_confirm_prompt(self, prompt: str) -> None:
+    def _show_confirm_prompt(self, prompt: str) -> None:
         """Update IOPanel with a yes/no prompt and enter confirm mode."""
-        self._bridge_mode = "confirm"
+        self._prompt_mode = "confirm"
         self.query_one(IOPanel).update(prompt.replace("[", "\\["))
 
-    def show_info_text(self, content: str) -> None:
+    def _write_info(self, content: str) -> None:
         """Write informational content to the EventLog."""
         self.query_one(EventLog).write(content)
 
     def _refresh_io_panel(self) -> None:
         """Redraw the IOPanel with cursor first so it is never scrolled off-screen."""
-        if self._bridge_mode == "pick_one":
+        if self._prompt_mode == "pick_one":
             self._last_prompt = self._format_prompt_options(
-                self._bridge_options, self._prompt_formatter
+                self._prompt_options, self._prompt_formatter
             )
         panel = self.query_one(IOPanel)
         panel.update(f"> {self._key_buffer}_\n{self._last_prompt}")
@@ -524,25 +586,25 @@ class HarmonicTookApp(App):
             return "\n".join(rows)
         return "\n".join(escape(_truncate(label, max_width)) for label in labels)
 
-    def resolve_bridge(self, value: object) -> None:
-        """Resolve the current blocking bridge request and clear the IOPanel."""
-        self._bridge_mode = None
-        self._bridge_options = []
+    def _resolve(self, value: object) -> None:
+        """Answer the pending prompt, clear the IOPanel, and wake the waiting worker thread."""
+        self._prompt_mode = None
+        self._prompt_options = []
         self._key_buffer = ""
         self.query_one(IOPanel).update("")
-        self._bridge_result = value
-        self._bridge_event.set()
+        self._answer = value
+        self._answer_ready.set()
 
     def on_key(self, event: Key) -> None:
-        """Route keypresses to the active bridge request."""
-        if self._bridge_mode == "confirm":
+        """Route keypresses to the pending prompt, if any."""
+        if self._prompt_mode == "confirm":
             if event.character in ("y", "Y"):
                 event.stop()
-                self.resolve_bridge(True)
+                self._resolve(True)
             elif event.character in ("n", "N"):
                 event.stop()
-                self.resolve_bridge(False)
-        elif self._bridge_mode == "pick_one":
+                self._resolve(False)
+        elif self._prompt_mode == "pick_one":
             if event.key == "backspace":
                 self._key_buffer = self._key_buffer[:-1]
                 self._refresh_io_panel()
@@ -552,14 +614,14 @@ class HarmonicTookApp(App):
                     idx = int(self._key_buffer) - 1
                 except ValueError:
                     return
-                if 0 <= idx < len(self._bridge_options):
+                if 0 <= idx < len(self._prompt_options):
                     event.stop()
                     self._key_buffer = ""
-                    self.resolve_bridge(self._bridge_options[idx])
+                    self._resolve(self._prompt_options[idx])
             elif event.character is not None and event.character.isdigit():
                 # Cap buffer at the number of digits needed to express the
                 # highest valid index (e.g. 9 options → 1 digit; 10 → 2 digits).
-                max_digits = len(str(len(self._bridge_options)))
+                max_digits = len(str(len(self._prompt_options)))
                 if len(self._key_buffer) < max_digits:
                     self._key_buffer += event.character
                     self._refresh_io_panel()
@@ -568,90 +630,55 @@ class HarmonicTookApp(App):
 
 # ── ColorTUIDisplay ───────────────────────────────────────────────────────────
 
+class TUIBridge(Protocol):
+    """What ColorTUIDisplay needs from the full-screen app. HarmonicTookApp implements it.
+
+    A Protocol rather than an ABC because Textual's App has its own metaclass, and
+    combining it with ABCMeta raises "metaclass conflict". All methods are safe to call
+    from the game worker thread; the ask_* methods block until the player answers and
+    refuse (RuntimeError) to run on the UI thread, where they would deadlock.
+    """
+
+    def render_events(self, events: list[Event]) -> None: ...
+    def render_state(self, game: Game) -> None: ...
+    def render_info(self, content: str) -> None: ...
+    def ask_pick_one(self, options: list, formatter: callable) -> object: ...
+    def ask_confirm(self, prompt: str) -> bool: ...
+
+
 class ColorTUIDisplay(Renderer, HumanInput):
-    """Full-screen TUI display powered by Textual.
+    """Renderer and HumanInput for the full-screen TUI; forwards everything to a TUIBridge.
 
-    Wire up via HarmonicTookApp(game=..., display=...) so the app starts the game
-    worker thread automatically. pick_one() and confirm() MUST be called from a
-    background thread — calling them from the Textual event loop will deadlock.
-
-    See docs/color-tui-plan.md for the build plan.
+    HarmonicTookApp builds its own ColorTUIDisplay (app.game_display) and hands it to
+    make_game as the prompter for human players, so a display never exists without
+    the app that draws it.
     """
 
     # Event types deliberately kept out of the EventLog; every other EventType must log a line.
     # The player panels already show coin totals (bank_status) and decks (deck_state).
     SILENT_EVENTS: frozenset[str] = frozenset({"collect", "bank_status", "deck_state"})
 
-    def __init__(self, app: HarmonicTookApp | None = None) -> None:
-        self.app = app
-
-    def _call_on_ui(self, fn: callable, /, *args: object) -> None:
-        """Call fn(*args) thread-safely.
-
-        If an asyncio event loop is running in the current thread (Textual event loop),
-        call fn directly. Otherwise schedule via call_from_thread() (background thread).
-        """
-        try:
-            asyncio.get_running_loop()
-            fn(*args)
-        except RuntimeError:
-            self.app.call_from_thread(fn, *args)  # type: ignore[union-attr]
+    def __init__(self, bridge: TUIBridge) -> None:
+        self._bridge = bridge
 
     def show_events(self, events: list[Event]) -> None:
-        if self.app is None:
-            raise RuntimeError(
-                "ColorTUIDisplay.show_events() requires an app — "
-                "pass app=HarmonicTookApp() to the constructor"
-            )
-        self._call_on_ui(self.app.add_events, events)
+        self._bridge.render_events(events)
 
     def show_state(self, game: Game) -> None:
-        if self.app is None:
-            raise RuntimeError(
-                "ColorTUIDisplay.show_state() requires an app — "
-                "pass app=HarmonicTookApp() to the constructor"
-            )
-        self._call_on_ui(self.app.update_state, game)
+        self._bridge.render_state(game)
 
     def pick_one(self, options: list, prompt: str = "Your selection: ",
                  formatter: callable = str) -> object:
-        """Present a numbered menu and block until resolve_bridge() is called.
-
-        Must be called from a background thread, not the Textual event loop.
-        """
-        if self.app is None:
-            raise RuntimeError(
-                "ColorTUIDisplay.pick_one() requires an app — "
-                "pass app=HarmonicTookApp() to the constructor"
-            )
-        self.app._bridge_event.clear()
-        self._call_on_ui(self.app.show_prompt, options, formatter)
-        self.app._bridge_event.wait()
-        return self.app._bridge_result
+        """Show a numbered menu and block until the player picks; must run on a worker thread."""
+        return self._bridge.ask_pick_one(options, formatter)
 
     def confirm(self, prompt: str) -> bool:
-        """Ask a yes/no question and block until resolve_bridge() is called.
-
-        Must be called from a background thread, not the Textual event loop.
-        """
-        if self.app is None:
-            raise RuntimeError(
-                "ColorTUIDisplay.confirm() requires an app — "
-                "pass app=HarmonicTookApp() to the constructor"
-            )
-        self.app._bridge_event.clear()
-        self._call_on_ui(self.app.show_confirm_prompt, prompt)
-        self.app._bridge_event.wait()
-        return bool(self.app._bridge_result)
+        """Ask a yes/no question and block until the player answers; must run on a worker thread."""
+        return self._bridge.ask_confirm(prompt)
 
     def show_info(self, content: str) -> None:
-        if self.app is None:
-            raise RuntimeError(
-                "ColorTUIDisplay.show_info() requires an app — "
-                "pass app=HarmonicTookApp() to the constructor"
-            )
-        self._call_on_ui(self.app.show_info_text, content)
+        self._bridge.render_info(content)
 
 
 if __name__ == "__main__":
-    HarmonicTookApp(game=Game(players=2), display=ColorTUIDisplay()).run()
+    HarmonicTookApp(make_game=lambda prompter: Game(players=2)).run()

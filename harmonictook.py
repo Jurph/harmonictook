@@ -1218,15 +1218,14 @@ def main():
 
     if args.mode == 'color':
         try:
-            from color_tui import ColorTUIDisplay, HarmonicTookApp  # noqa: PLC0415
+            from color_tui import HarmonicTookApp  # noqa: PLC0415
         except ImportError:
             parser.error("--mode color requires the tui extra: pip install \"harmonictook[tui]\" (or pip install textual rich)")
+        # New Match quits the app and loops here, so interactive setup runs outside Textual.
         while True:
-            display = ColorTUIDisplay()
-            game = Game(bots=args.bots, humans=args.humans, prompter=display)
-            app = HarmonicTookApp(game=game, display=display)
+            app = HarmonicTookApp(make_game=lambda prompter: Game(bots=args.bots, humans=args.humans, prompter=prompter))
             app.run()
-            if not getattr(app, 'new_match_requested', False):
+            if not app.new_match_requested:
                 break
     elif args.mode == 'gui':
         parser.error("--mode gui is not yet implemented")
