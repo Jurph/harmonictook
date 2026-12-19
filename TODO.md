@@ -36,7 +36,8 @@ Independent of that order: #26 (test speed/factories), #27 (setup prompts throug
 
 ## Testing principles
 
-- Aim for ~100% coverage after each major feature push; CircleCI runs `coverage run -m unittest discover tests/` on every push.
+- Aim for ~100% coverage after each major feature push; CircleCI runs `coverage run -m pytest` on every push.
+- Mark tests that start a Textual app (or otherwise take more than a moment) `@pytest.mark.slow`, so `pytest -m "not slow"` stays fast.
 - Use TDD before feature pushes, so automated development has guardrails.
 - Every test must catch a plausible bug a caller would see: test what callers rely on, not how the code is wired internally, and not other people's code.
 - Linting and type checking are not yet enforced (#28).

@@ -4,8 +4,19 @@
 
 import threading
 import unittest
+
+import pytest
+
 from events import Event
 from harmonictook import Game, Human, HumanInput, Renderer
+
+
+# A bot game running on the worker thread can outlive its test's app; a call_from_thread()
+# in flight at shutdown leaves a callback coroutine that Textual never runs. The worker
+# already swallows that shutdown race on purpose, so its warning is noise here.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:coroutine 'App.call_from_thread.<locals>.run_callback' was never awaited:RuntimeWarning"
+)
 
 
 def _sample_event(event_type: str) -> Event:
@@ -121,6 +132,7 @@ class TestPlayerMarkup(unittest.TestCase):
         self.assertIn("● ○ ○ ○", result)
 
 
+@pytest.mark.slow
 class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     """HarmonicTookApp composes the correct widget tree with placeholder data."""
 
@@ -330,6 +342,7 @@ class TestCardsAndLandmarksMarkup(unittest.TestCase):
         self.assertEqual(result.count("│"), 12)
 
 
+@pytest.mark.slow
 class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     """HarmonicTookApp.update_state() and ColorTUIDisplay.show_state() wire game→widgets."""
 
@@ -406,6 +419,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Wheat Field", content)
 
 
+@pytest.mark.slow
 class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
     """HarmonicTookApp.add_events() and ColorTUIDisplay.show_events() feed the EventLog."""
 
@@ -473,6 +487,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Bot1", self._line_text(app.query_one(EventLog)))
 
 
+@pytest.mark.slow
 class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
     """The app's TUIBridge methods cross between the game worker thread and the UI thread."""
 
@@ -513,6 +528,7 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
                                "No events logged — worker thread may not have started")
 
 
+@pytest.mark.slow
 class TestHumanKeyHandling(unittest.IsolatedAsyncioTestCase):
     """Keypresses answer the pending pick_one/confirm prompt, which a worker thread is blocked on."""
 

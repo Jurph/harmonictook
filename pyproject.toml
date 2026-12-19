@@ -16,6 +16,7 @@ tui = [
     "rich",
 ]
 dev = [
+    "pytest",
     "coverage",
     "codecov",
 ]
@@ -26,6 +27,13 @@ harmonictook-tournament = "tournament:main"
 
 [project.urls]
 Homepage = "https://github.com/Jurph/harmonictook"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "slow: starts a Textual app or otherwise takes more than a moment; skip with -m \"not slow\"",
+]
 
 [tool.setuptools]
 py-modules = [

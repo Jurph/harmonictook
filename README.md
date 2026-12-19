@@ -37,7 +37,7 @@ To install it as a package instead, with `harmonictook` and `harmonictook-tourna
 |--------|-------------------------|-----------------------------|
 | (none) | nothing beyond stdlib   | plain-text game, tournaments |
 | `tui`  | `textual`, `rich`       | `--mode color`              |
-| `dev`  | `coverage`, `codecov`   | running the test suite      |
+| `dev`  | `pytest`, `coverage`, `codecov` | running the test suite |
 
 ```sh
 uv venv                              # create .venv/
@@ -59,12 +59,16 @@ harmonictook --mode color          # full-screen Textual TUI (needs [tui])
 harmonictook-tournament --help     # bot tournament options
 ```
 
-`python harmonictook.py` and `python tournament.py` still work from the repo root without installing. To run the tests (the TUI tests need the `tui` extra):
+`python harmonictook.py` and `python tournament.py` still work from the repo root without installing. The tests use pytest (in the `dev` extra; the TUI tests also need `tui`):
 
 ```sh
-coverage run -m unittest discover tests/
+pytest -m "not slow"       # fast tests, about a second
+pytest                     # everything, including the Textual app tests
+coverage run -m pytest     # what CI runs
 coverage report
 ```
+
+pytest captures each test's printed output and shows it only when that test fails.
 
 Currently there is no GUI, so `--mode gui` is stubbed out in the code, but unsupported. 
 
