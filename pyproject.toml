@@ -18,6 +18,7 @@ tui = [
 dev = [
     "pytest",
     "ruff~=0.17.8",
+    "pyright~=1.1.414",
     "coverage",
     "codecov",
 ]
@@ -51,6 +52,11 @@ select = [
     "PLC0415",  # imports inside functions (the deliberate ones are marked noqa)
     "BLE001",   # catching bare Exception (the deliberate ones are marked noqa)
 ]
+
+[tool.pyright]
+include = ["harmonictook.py", "events.py", "bots.py", "strategy.py", "tournament.py", "color_tui.py", "tests"]
+pythonVersion = "3.8"
+typeCheckingMode = "basic"
 
 [tool.setuptools]
 py-modules = [

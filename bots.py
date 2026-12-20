@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import random
 
-from harmonictook import Bot, Card, Game, UpgradeCard
+from harmonictook import Bot, Card, Game, Player, UpgradeCard
 from strategy import (
     _count_category,
     _landmark_cost_remaining,
@@ -222,7 +222,7 @@ class EVBot(Bot):
         """
         if not options:
             return None
-        use_players = list(game.players) if game else [self]
+        use_players: list[Player] = list(game.players) if game else [self]
         scored = score_purchase_options(self, options, use_players, N=self.n_horizon)
         return next(iter(scored)).name if scored else random.choice(options).name
 
@@ -249,7 +249,7 @@ class CoverageBot(Bot):
         def _score(c: Card, players: list, all_cards: list) -> tuple:
             return (delta_coverage(c, self, players), delta_ev(c, self, players, market_cards=all_cards))
 
-        use_players = list(game.players) if game else [self]
+        use_players: list[Player] = list(game.players) if game else [self]
         landmarks = [c for c in options if isinstance(c, UpgradeCard)]
         pool = landmarks if landmarks else options
         return max(pool, key=lambda c: _score(c, use_players, options)).name
@@ -312,7 +312,7 @@ class ImpatientBot(Bot):
         options = availableCards.names(maxcost=self.bank)
         if not options:
             return 'pass'
-        players = [self]  # approximation: no game reference here
+        players: list[Player] = [self]  # approximation: no game reference here
         base_tuv = self._tuv_with(players)
         for name in options:
             card = next((c for c in availableCards.deck if c.name == name), None)
@@ -349,7 +349,7 @@ class ImpatientBot(Bot):
         """
         if not my_swappable or not their_swappable:
             return None
-        players = [self]
+        players: list[Player] = [self]
         card_to_give = min(my_swappable, key=lambda c: self._tuv_after_remove(c, players))
         card_to_take = min(their_swappable, key=lambda c: self._tuv_after_add(c, players))
         return (card_to_give, card_to_take)
@@ -526,7 +526,7 @@ class MarathonBot(Bot):
         options = availableCards.names(maxcost=self.bank)
         if not options:
             return 'pass'
-        players = [self]
+        players: list[Player] = [self]
         # Income card: only buy if doing so raises P(win in N) above coasting.
         n = self._target_n(players)
         base_pwn = _prob_win_in_n_rounds(self, players, n)
@@ -565,7 +565,7 @@ class MarathonBot(Bot):
         """Give the card whose removal hurts P(win in N) least; take the card that helps most."""
         if not my_swappable or not their_swappable:
             return None
-        players = [self]
+        players: list[Player] = [self]
         n = self._target_n(players)
         card_to_give = max(my_swappable, key=lambda c: self._pwn_after_remove(c, players, n))
         card_to_take = max(their_swappable, key=lambda c: self._pwn_after_add(c, players, n))

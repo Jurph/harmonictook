@@ -117,7 +117,7 @@ def _own_turn_income(player: Player, players: list[Player], roll: int) -> int:
         if isinstance(card, Blue):
             total += card.payout
         elif isinstance(card, Green):
-            if getattr(card, "multiplies", None) is not None:
+            if card.multiplies is not None:
                 total += card.payout * _count_category(player, card.multiplies)
             else:
                 payout = card.payout

@@ -210,11 +210,15 @@ class TestSetPlayers(unittest.TestCase):
 
     def testSetPlayersRejectsTablesOutsideTwoToFour(self):
         """setPlayers() raises instead of quietly padding or trimming the table."""
-        for kwargs in (dict(bots=1), dict(humans=3, bots=2, prompter=PlainTextDisplay()),
-                       dict(players=1), dict(players=5)):
-            with self.subTest(**{k: v for k, v in kwargs.items() if k != "prompter"}):
-                with self.assertRaises(ValueError):
-                    setPlayers(**kwargs)
+        cases = {
+            "bots=1": lambda: setPlayers(bots=1),
+            "humans=3, bots=2": lambda: setPlayers(humans=3, bots=2, prompter=PlainTextDisplay()),
+            "players=1": lambda: setPlayers(1),
+            "players=5": lambda: setPlayers(5),
+        }
+        for label, build in cases.items():
+            with self.subTest(label), self.assertRaises(ValueError):
+                build()
 
     def testSetPlayersIntBounds(self):
         """setPlayers(2) and setPlayers(4) build tables of exactly that size."""
@@ -224,7 +228,7 @@ class TestSetPlayers(unittest.TestCase):
     def testSetPlayersUnexpectedType(self):
         """Verify setPlayers(3.14) raises ValueError for an unexpected argument type."""
         with self.assertRaises(ValueError):
-            setPlayers(3.14)
+            setPlayers(3.14)  # pyright: ignore[reportArgumentType] -- testing the runtime check
 
     def testSetPlayersWithNothingToBuildFromRaises(self):
         """setPlayers() never falls back to asking questions; with no roster or counts it raises."""

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from typing import Callable, Protocol
+from typing import Callable, Protocol, TypeVar, cast
 
 from rich.markup import escape
 from textual.app import App, ComposeResult
@@ -28,6 +28,8 @@ from harmonictook import (
     Stadium,
     TVStation,
 )
+
+T = TypeVar("T")
 
 # ── Widgets ───────────────────────────────────────────────────────────────────
 
@@ -364,7 +366,7 @@ class HarmonicTookApp(App):
         self._prompt_options: list = []
         self._key_buffer: str = ""
         self._last_prompt: str = ""
-        self._prompt_formatter: callable = str
+        self._prompt_formatter: Callable[..., str] = str
         self._autoplay = autoplay
         self.new_match_requested: bool = False
         self.game_display = ColorTUIDisplay(self)
@@ -395,7 +397,7 @@ class HarmonicTookApp(App):
         if self.game is not None:
             self.update_state(self.game)
             if self._autoplay:
-                threading.Thread(target=self._game_worker, daemon=True).start()
+                threading.Thread(target=self._game_worker, args=(self.game,), daemon=True).start()
         else:
             log = self.query_one(EventLog)
             for line in _PLACEHOLDER_EVENTS:
@@ -426,7 +428,7 @@ class HarmonicTookApp(App):
             panel.set_class(is_active, "active")
             panel.set_class(not is_active, "inactive")
 
-    def _game_worker(self) -> None:
+    def _game_worker(self, game: Game) -> None:
         """Run the game loop in a background thread.
 
         After each game, shows a post-game menu. Rematch resets and replays;
@@ -437,12 +439,12 @@ class HarmonicTookApp(App):
         _MENU = ["Rematch", "New Match", "Quit"]
         try:
             while True:
-                self.game.run(display=self.game_display)  # type: ignore[union-attr]
+                game.run(display=self.game_display)
                 choice = self.game_display.pick_one(_MENU, prompt="Play again? ")
                 if choice == "Rematch":
-                    self.game.reset()
+                    game.reset()
                     self.call_from_thread(self.query_one(EventLog).clear)
-                    self.call_from_thread(self.update_state, self.game)
+                    self.call_from_thread(self.update_state, game)
                 else:
                     self.new_match_requested = (choice == "New Match")
                     self.call_from_thread(self.action_quit)
@@ -464,7 +466,7 @@ class HarmonicTookApp(App):
         """Write informational text to the EventLog from any thread."""
         self._on_ui(self._write_info, content)
 
-    def ask_pick_one(self, options: list, formatter: callable) -> object:
+    def ask_pick_one(self, options: list[T], formatter: Callable[[T], str]) -> T:
         """Show a numbered menu and block until the player picks; return the chosen item.
 
         Must run on a worker thread: the app's own thread is the one that reads the keys.
@@ -473,7 +475,7 @@ class HarmonicTookApp(App):
         self._answer_ready.clear()
         self.call_from_thread(self._show_prompt, options, formatter)
         self._answer_ready.wait()
-        return self._answer
+        return cast(T, self._answer)  # on_key resolves pick_one with one of options
 
     def ask_confirm(self, prompt: str, default: bool | None = None) -> bool:
         """Show a yes/no prompt and block until the player answers; Enter answers default if given.
@@ -498,7 +500,7 @@ class HarmonicTookApp(App):
             "game worker thread, not the Textual event loop (which would never see the key)"
         )
 
-    def _on_ui(self, fn: callable, /, *args: object) -> None:
+    def _on_ui(self, fn: Callable[..., object], /, *args: object) -> None:
         """Run fn(*args) on the UI thread: directly if already there, else via call_from_thread()."""
         try:
             asyncio.get_running_loop()
@@ -509,7 +511,7 @@ class HarmonicTookApp(App):
 
     # ── Prompt state (UI thread only) ────────────────────────────────────────────
 
-    def _show_prompt(self, options: list, formatter: callable) -> None:
+    def _show_prompt(self, options: list, formatter: Callable[..., str]) -> None:
         """Update IOPanel with a numbered choice list and enter pick_one mode."""
         self._prompt_options = list(options)
         self._prompt_formatter = formatter
@@ -547,7 +549,7 @@ class HarmonicTookApp(App):
         panel = self.query_one(IOPanel)
         return max(1, panel.size.height - 1)
 
-    def _format_prompt_options(self, options: list, formatter: callable) -> str:
+    def _format_prompt_options(self, options: list, formatter: Callable[..., str]) -> str:
         """Format options in one column, or two columns only when the list would overflow."""
         if not options:
             return ""
@@ -654,7 +656,7 @@ class TUIBridge(Protocol):
     def render_events(self, events: list[Event]) -> None: ...
     def render_state(self, game: Game) -> None: ...
     def render_info(self, content: str) -> None: ...
-    def ask_pick_one(self, options: list, formatter: callable) -> object: ...
+    def ask_pick_one(self, options: list[T], formatter: Callable[[T], str]) -> T: ...
     def ask_confirm(self, prompt: str, default: bool | None = None) -> bool: ...
 
 
@@ -681,8 +683,8 @@ class ColorTUIDisplay(Renderer, HumanInput):
     def show_state(self, game: Game) -> None:
         self._bridge.render_state(game)
 
-    def pick_one(self, options: list, prompt: str = "Your selection: ",
-                 formatter: callable = str) -> object:
+    def pick_one(self, options: list[T], prompt: str = "Your selection: ",
+                 formatter: Callable[[T], str] = str) -> T:
         """Show a numbered menu and block until the player picks; must run on a worker thread."""
         return self._bridge.ask_pick_one(options, formatter)
 

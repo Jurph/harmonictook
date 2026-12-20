@@ -2,13 +2,18 @@
 # -*- coding: UTF-8 -*-
 # tests/test_color_tui.py — ColorTUIDisplay and HarmonicTookApp layout tests
 
+from __future__ import annotations
+
 import threading
 import unittest
+from typing import Callable, TypeVar
 
 import pytest
 
 from events import Event
 from harmonictook import Game, Human, HumanInput, Renderer
+
+T = TypeVar("T")
 
 # A bot game running on the worker thread can outlive its test's app; a call_from_thread()
 # in flight at shutdown leaves a callback coroutine that Textual never runs. The worker
@@ -57,7 +62,7 @@ class _FakeBridge:
     def render_info(self, content: str) -> None:
         pass
 
-    def ask_pick_one(self, options: list, formatter) -> object:
+    def ask_pick_one(self, options: list[T], formatter: Callable[[T], str]) -> T:
         return options[self.pick_index]
 
     def ask_confirm(self, prompt: str, default: bool | None = None) -> bool:
@@ -217,40 +222,46 @@ class TestEventToStr(unittest.TestCase):
         from color_tui import _event_to_str  # noqa: PLC0415
         self.to_str = _event_to_str
 
+    def _text(self, event: Event) -> str:
+        """The rendered line for an event that must not be silent."""
+        result = self.to_str(event)
+        assert result is not None, f"{event.type!r} rendered nothing"
+        return result
+
     def test_roll_contains_player_and_value(self):
         """Roll event string names the player and includes the die value."""
-        result = self.to_str(Event(type="roll", player="Alice", value=6))
+        result = self._text(Event(type="roll", player="Alice", value=6))
         self.assertIn("Alice", result)
         self.assertIn("6", result)
 
     def test_payout_contains_card_player_and_amount(self):
         """Payout event string names the card, player, and coin amount."""
-        result = self.to_str(Event(type="payout", card="Ranch", player="Bob", value=2))
+        result = self._text(Event(type="payout", card="Ranch", player="Bob", value=2))
         self.assertIn("Ranch", result)
         self.assertIn("Bob", result)
         self.assertIn("2", result)
 
     def test_buy_contains_card_and_price(self):
         """Buy event string names the card purchased and the price paid."""
-        result = self.to_str(Event(type="buy", player="Alice", card="Forest",
+        result = self._text(Event(type="buy", player="Alice", card="Forest",
                                    value=3, remaining_bank=7))
         self.assertIn("Forest", result)
         self.assertIn("3", result)
 
     def test_win_contains_player_name(self):
         """Win event string names the winner."""
-        result = self.to_str(Event(type="win", player="Carol"))
+        result = self._text(Event(type="win", player="Carol"))
         self.assertIn("Carol", result)
 
     def test_pass_contains_player_name(self):
         """Pass event string names the player who passed."""
-        result = self.to_str(Event(type="pass", player="Bob"))
+        result = self._text(Event(type="pass", player="Bob"))
         self.assertIn("Bob", result)
 
     def test_bc_swap_names_both_cards_and_partner(self):
         """A Business Center swap line names the card given, the partner, and the card taken."""
         from events import event_bc_swap  # noqa: PLC0415
-        result = self.to_str(event_bc_swap("Alice", "Wheat Field", "Bob", "Mine"))
+        result = self._text(event_bc_swap("Alice", "Wheat Field", "Bob", "Mine"))
         for expected in ("Wheat Field", "Bob", "Mine"):
             self.assertIn(expected, result)
 

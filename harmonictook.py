@@ -10,7 +10,7 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from functools import total_ordering
-from typing import Literal
+from typing import Callable, Literal, TypeVar
 
 from events import (
     Event,
@@ -382,8 +382,16 @@ def get_die_roller(players: list[Player]) -> Player:
 class Card:
     """Abstract base card; subclasses implement trigger() to define activation behaviour."""
 
+    name: str
+    cost: int
+    payout: int
+    hitsOn: list[int]
+    owner: Player | None = None      # set when a player buys the card
+    category: int | None = None
+    multiplies: int | None = None    # Green factory cards: the category they count
+
     def __init__(self):
-        self.name = None
+        self.name = ""
         self.cost = 0
         self.payout = 0
         self.hitsOn = [0]
@@ -394,6 +402,13 @@ class Card:
     def describe(self) -> str:
         """Return a plain-English description of this card's effect for display in purchase menus."""
         return ""
+
+    @property
+    def holder(self) -> Player:
+        """The player who owns this card; cards only trigger once someone has bought them."""
+        if self.owner is None:
+            raise RuntimeError(f"{self.name} triggered without an owner")
+        return self.owner
 
     def sortvalue(self) -> float:
         """Return a float used for stable deck ordering: mean hitsOn, then cost, then name."""
@@ -422,8 +437,8 @@ class Card:
         # codepoint. Its full name is 'U+2699 U+FE0F'. Calls to format() double-count it when
         # trying to do fixed width. Adding a space for padding and telling format() to display it
         # as single-width seems to work. There probably are other solutions, but this one works.
-        catvalue = self.category
-        cardstring = f"{str(self.hitsOn):7} {categories[catvalue]:3} : {self.name:16}"
+        icon = categories.get(self.category, "") if self.category is not None else ""
+        cardstring = f"{str(self.hitsOn):7} {icon:3} : {self.name:16}"
         return cardstring
 
 class Green(Card):
@@ -451,25 +466,26 @@ class Green(Card):
     def trigger(self, players: list[Player]) -> list[Event]:
         """Pay the die-roller from the bank if it is their turn; factory cards multiply by matching category count."""
         events: list[Event] = []
-        if self.owner.isrollingdice:
+        owner = self.holder
+        if owner.isrollingdice:
             if not self.multiplies:
                 payout_amount = self.payout
                 # Shopping Mall adds +1 to convenience store payouts
-                if self.owner.hasShoppingMall and self.name == "Convenience Store":
+                if owner.hasShoppingMall and self.name == "Convenience Store":
                     payout_amount += 1
-                self.owner.deposit(payout_amount)
-                events.append(event_payout(self.owner.name, self.name, payout_amount))
+                owner.deposit(payout_amount)
+                events.append(event_payout(owner.name, self.name, payout_amount))
             else:
                 subtotal = 0
-                for card in self.owner.deck.deck:
+                for card in owner.deck.deck:
                     if card.category == self.multiplies:
                         subtotal += 1
-                events.append(event_factory_count(self.owner.name, self.multiplies, subtotal))
+                events.append(event_factory_count(owner.name, self.multiplies, subtotal))
                 amount = self.payout * subtotal
-                self.owner.deposit(amount)
-                events.append(event_payout(self.owner.name, self.name, amount))
+                owner.deposit(amount)
+                events.append(event_payout(owner.name, self.name, amount))
         else:
-            events.append(event_payout_skip(self.owner.name, self.name))
+            events.append(event_payout_skip(owner.name, self.name))
         return events
 
 class Red(Card):
@@ -490,14 +506,15 @@ class Red(Card):
     def trigger(self, players: list[Player]) -> list[Event]:
         """Deduct payout coins from the die-roller and deposit them with the card owner."""
         dieroller = get_die_roller(players)
-        if self.owner is dieroller:
+        owner = self.holder
+        if owner is dieroller:
             return []
         payout_amount = self.payout
-        if self.owner.hasShoppingMall and self.name in ["Cafe", "Family Restaurant"]:
+        if owner.hasShoppingMall and self.name in ["Cafe", "Family Restaurant"]:
             payout_amount += 1
         payout = dieroller.deduct(payout_amount)
-        self.owner.deposit(payout)
-        return [event_steal(self.owner.name, dieroller.name, self.name, payout)]
+        owner.deposit(payout)
+        return [event_steal(owner.name, dieroller.name, self.name, payout)]
 
 class Blue(Card):
     """Blue card: pays the bank → card owner regardless of who rolled the dice."""
@@ -515,8 +532,9 @@ class Blue(Card):
 
     def trigger(self, players: list[Player]) -> list[Event]:
         """Deposit payout coins from the bank into the card owner's account."""
-        self.owner.deposit(self.payout)
-        return [event_payout(self.owner.name, self.name, self.payout)]
+        owner = self.holder
+        owner.deposit(self.payout)
+        return [event_payout(owner.name, self.name, self.payout)]
 
 class Stadium(Card):
     """Purple card: on a 6, collects 2 coins from every player for the die-roller."""
@@ -562,16 +580,17 @@ class TVStation(Card):
         """If the owner is the die-roller, steal up to 5 coins from a chosen target."""
         events: list[Event] = []
         dieroller = get_die_roller(players)
-        if dieroller == self.owner:
-            events.append(event_steal_activate(self.owner.name))
+        owner = self.holder
+        if dieroller == owner:
+            events.append(event_steal_activate(owner.name))
             target = dieroller.chooseTarget(players)
             if target:
-                events.append(event_steal_target(self.owner.name, target.name))
+                events.append(event_steal_target(owner.name, target.name))
                 payment = target.deduct(self.payout)
                 dieroller.deposit(payment)
-                events.append(event_steal(self.owner.name, target.name, self.name, payment))
+                events.append(event_steal(owner.name, target.name, self.name, payment))
             else:
-                events.append(event_steal_no_target(self.owner.name))
+                events.append(event_steal_no_target(owner.name))
         else:
             events.append(event_steal_skip())
         return events
@@ -594,8 +613,8 @@ class BusinessCenter(Card):
         """If the owner is the die-roller, swap a card with a target (or give the bot 5 coins)."""
         events: list[Event] = []
         dieroller = get_die_roller(players)
-        if self.owner == dieroller:
-            events.append(event_bc_activate(self.owner.name))
+        if self.holder == dieroller:
+            events.append(event_bc_activate(dieroller.name))
             target = dieroller.chooseTarget(players)
             if target and len(target.deck.deck) > 0:
                 my_cards = [c for c in dieroller.deck.deck if not isinstance(c, UpgradeCard)]
@@ -827,7 +846,8 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
             raise ValueError(f"Need 2-4 players; got {len(roster)} seats")
         for number, seat in enumerate(roster, 1):
             if seat.kind == "human":
-                playerlist.append(Human(name=seat.name or f"Player{number}", prompter=prompter))
+                # Human itself rejects a missing prompter (TypeError), so None is passed through.
+                playerlist.append(Human(name=seat.name or f"Player{number}", prompter=prompter))  # pyright: ignore[reportArgumentType]
                 continue
             if seat.kind == "hard":
                 cls = random.choices([FromageBot, ImpatientBot], weights=[50, 50])[0]
@@ -845,7 +865,8 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
         if not 2 <= total <= 4:
             raise ValueError(f"Need 2-4 players; got {total} ({humans} human, {bots} bot)")
         for i in range(humans):
-            playerlist.append(Human(name=f"Player{i + 1}", prompter=prompter))
+            # Human itself rejects a missing prompter (TypeError), so None is passed through.
+            playerlist.append(Human(name=f"Player{i + 1}", prompter=prompter))  # pyright: ignore[reportArgumentType]
         for i in range(bots):
             playerlist.append(ThoughtfulBot(name=f"Robo{i}"))
         return playerlist
@@ -898,6 +919,9 @@ class Renderer(ABC):
         ...
 
 
+T = TypeVar("T")
+
+
 class HumanInput(ABC):
     """Abstract base class for everything that can ask a human for decisions.
 
@@ -906,8 +930,8 @@ class HumanInput(ABC):
     """
 
     @abstractmethod
-    def pick_one(self, options: list, prompt: str = "Your selection: ",
-                 formatter: callable = str) -> object:
+    def pick_one(self, options: list[T], prompt: str = "Your selection: ",
+                 formatter: Callable[[T], str] = str) -> T:
         """Present options to the user and return the chosen item.
 
         formatter(item) is called to produce the display string for each option.
@@ -1014,8 +1038,8 @@ class PlainTextDisplay(Renderer, TextInput):
         elif t == "doubles_bonus":
             print(f"{event.player} rolled doubles and gets to go again!")
 
-    def pick_one(self, options: list, prompt: str = "Your selection: ",
-                 formatter: callable = str) -> object:
+    def pick_one(self, options: list[T], prompt: str = "Your selection: ",
+                 formatter: Callable[[T], str] = str) -> T:
         """Numbered menu via stdin; returns the chosen item."""
         for i, item in enumerate(options, 1):
             print(f"[{i}] {formatter(item)}")

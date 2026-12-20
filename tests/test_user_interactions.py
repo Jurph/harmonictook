@@ -27,7 +27,7 @@ class TestHumanPrompterWiring(unittest.TestCase):
     def test_render_only_display_rejected_as_prompter(self):
         """A Renderer that cannot take input fails at construction, not mid-turn."""
         with self.assertRaises(TypeError):
-            Human(name="Ann", prompter=NullDisplay())
+            Human(name="Ann", prompter=NullDisplay())  # pyright: ignore[reportArgumentType] -- testing the runtime check
 
     def test_game_with_humans_requires_prompter(self):
         """Game(humans=1) without a prompter fails before any turn is played."""

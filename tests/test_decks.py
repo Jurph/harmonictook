@@ -45,7 +45,7 @@ class TestStoreOperations(unittest.TestCase):
         size_before = len(table.deck)
         for bad in ("not a card", 42, None):
             with self.assertRaises(TypeError):
-                table.append(bad)
+                table.append(bad)  # pyright: ignore[reportArgumentType] -- testing the runtime check
         self.assertEqual(len(table.deck), size_before)
 
     def testPlayerDeckStrWithUpgradeCard(self):
@@ -67,7 +67,7 @@ class TestStoreOperations(unittest.TestCase):
         size_before = len(table.deck)
         for bad in ("not a card", 42):
             with self.assertRaises(TypeError):
-                table.remove(bad)
+                table.remove(bad)  # pyright: ignore[reportArgumentType] -- testing the runtime check
         self.assertEqual(len(table.deck), size_before)
 
 

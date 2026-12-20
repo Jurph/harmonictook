@@ -558,7 +558,7 @@ class TestImpatientBot(unittest.TestCase):
         result = self.bot.chooseBusinessCenterSwap(
             self.opponent, [cheap, expensive], [their_card]
         )
-        self.assertIsNotNone(result)
+        assert result is not None
         give, take = result
         self.assertIs(give, cheap,
             "ImpatientBot should give away the least-valuable card (Wheat Field), not Mine")
@@ -748,7 +748,7 @@ class TestMarathonBot(unittest.TestCase):
         players[1].isrollingdice = False
         players[2].isrollingdice = False
         target = self.bot.chooseTarget(players)
-        self.assertIsNotNone(target)
+        assert target is not None
         self.assertFalse(target.isrollingdice)
 
     def test_choose_target_returns_none_when_all_rolling(self):
@@ -772,7 +772,7 @@ class TestMarathonBot(unittest.TestCase):
         result = self.bot.chooseBusinessCenterSwap(
             self.game.players[1], [cheap, valuable], [their_card]
         )
-        self.assertIsNotNone(result)
+        assert result is not None
         give, _ = result
         self.assertIs(give, cheap,
             "MarathonBot should give away the card that hurts P(win) least when removed")
@@ -885,11 +885,11 @@ class TestBCSwapEmptyLists(unittest.TestCase):
 
     def test_impatient_bc_swap_returns_none_when_empty(self):
         bot = ImpatientBot(name="I")
-        self.assertIsNone(bot.chooseBusinessCenterSwap(None, [], self.their_cards))
+        self.assertIsNone(bot.chooseBusinessCenterSwap(MarathonBot(name="Other"), [], self.their_cards))
 
     def test_marathon_bc_swap_returns_none_when_empty(self):
         bot = MarathonBot(name="M")
-        self.assertIsNone(bot.chooseBusinessCenterSwap(None, [], self.their_cards))
+        self.assertIsNone(bot.chooseBusinessCenterSwap(ImpatientBot(name="Other"), [], self.their_cards))
 
     def test_marathon_choosedcard_empty_returns_none(self):
         bot = MarathonBot(name="M")

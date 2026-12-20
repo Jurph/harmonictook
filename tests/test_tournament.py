@@ -33,7 +33,7 @@ class TestMakeEvbot(unittest.TestCase):
     def test_produces_evbot_with_correct_horizon(self):
         """make_evbot(N) returns a factory whose instances have n_horizon == N."""
         factory = make_evbot(7)
-        bot = factory(name="TestBot")
+        bot = factory("TestBot")
         self.assertIsInstance(bot, EVBot)
         self.assertEqual(bot.n_horizon, 7)
 

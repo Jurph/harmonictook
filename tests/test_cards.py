@@ -2,6 +2,8 @@
 # -*- coding: UTF-8 -*-
 # tests/test_cards.py — Card trigger mechanics and sort ordering tests
 
+from __future__ import annotations
+
 import io
 import sys
 import unittest
@@ -287,7 +289,7 @@ class TestCardOrdering(unittest.TestCase):
     def testCardBaseInit(self):
         """Verify the base Card() constructor is instantiable and all fields start at their defaults."""
         card = Card()
-        self.assertIsNone(card.name)
+        self.assertEqual(card.name, "")
         self.assertEqual(card.cost, 0)
         self.assertEqual(card.payout, 0)
         self.assertEqual(card.hitsOn, [0])
@@ -470,7 +472,7 @@ class TestDisplayContract(unittest.TestCase):
             # show_state deliberately omitted
 
         with self.assertRaises(TypeError):
-            IncompleteDisplay()  # ABC enforcement
+            IncompleteDisplay()  # pyright: ignore[reportAbstractUsage] -- testing ABC enforcement
 
 
 if __name__ == "__main__":
