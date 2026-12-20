@@ -7,7 +7,10 @@ from __future__ import annotations
 import io
 import sys
 import unittest
+from typing import TypeVar
+from unittest.mock import patch
 
+from events import Event
 from harmonictook import (
     Blue,
     BusinessCenter,
@@ -251,6 +254,124 @@ class TestCards(unittest.TestCase):
             with self.subTest(card=card.name):
                 with self.assertRaisesRegex(RuntimeError, card.name):
                     card.trigger(self.game.players)
+
+
+_C = TypeVar("_C", bound=Card)
+
+
+class TestPurpleCardTriggers(unittest.TestCase):
+    """TV Station and Business Center: exact coins moved and the exact events emitted, per branch."""
+
+    def setUp(self):
+        self.game = Game(players=2)
+        self.roller, self.other = self.game.players
+        self.roller.isrollingdice = True
+        self.other.isrollingdice = False
+
+    def _owned(self, card: _C, owner) -> _C:
+        card.owner = owner
+        owner.deck.append(card)
+        return card
+
+    def test_tv_station_takes_five_from_the_target(self):
+        tv = self._owned(TVStation(), self.roller)
+        self.roller.bank, self.other.bank = 1, 10
+        events = tv.trigger(self.game.players)
+        r, o = self.roller.name, self.other.name
+        self.assertEqual(
+            events,
+            [
+                Event(type="steal_activate", player=r),
+                Event(type="steal_target", player=r, target=o),
+                Event(type="steal", player=r, target=o, card="TV Station", value=5),
+            ],
+        )
+        self.assertEqual((self.roller.bank, self.other.bank), (6, 5))
+
+    def test_tv_station_takes_only_what_the_target_has(self):
+        tv = self._owned(TVStation(), self.roller)
+        self.roller.bank, self.other.bank = 0, 3
+        events = tv.trigger(self.game.players)
+        self.assertEqual(events[-1].value, 3)
+        self.assertEqual((self.roller.bank, self.other.bank), (3, 0))
+
+    def test_tv_station_without_a_target(self):
+        tv = self._owned(TVStation(), self.roller)
+        self.roller.bank = 4
+        events = tv.trigger([self.roller])
+        r = self.roller.name
+        self.assertEqual(events, [Event(type="steal_activate", player=r), Event(type="steal_no_target", player=r)])
+        self.assertEqual(self.roller.bank, 4)
+
+    def test_tv_station_on_someone_elses_turn(self):
+        tv = self._owned(TVStation(), self.other)
+        self.roller.bank, self.other.bank = 10, 10
+        self.assertEqual(tv.trigger(self.game.players), [Event(type="steal_skip")])
+        self.assertEqual((self.roller.bank, self.other.bank), (10, 10))
+
+    def test_business_center_swap(self):
+        """The chooser sees only non-landmark cards; the chosen cards change hands; no coins move."""
+        bc = self._owned(BusinessCenter(), self.roller)
+        self._owned(UpgradeCard("Train Station"), self.roller)
+        self._owned(UpgradeCard("Radio Tower"), self.other)
+        give = self._owned(Blue("Mine", 5, 6, 5, [9]), self.roller)
+        take = self._owned(Blue("Forest", 5, 3, 1, [5]), self.other)
+        mine_before = [c for c in self.roller.deck.deck if not isinstance(c, UpgradeCard)]
+        theirs_before = [c for c in self.other.deck.deck if not isinstance(c, UpgradeCard)]
+        self.roller.bank = 2
+        with patch.object(self.roller, "chooseBusinessCenterSwap", return_value=(give, take)) as choose:
+            events = bc.trigger(self.game.players)
+        choose.assert_called_once_with(self.other, mine_before, theirs_before)
+        r, o = self.roller.name, self.other.name
+        self.assertEqual(
+            events,
+            [
+                Event(type="bc_activate", player=r),
+                Event(type="bc_swap", player=r, card="Mine", target=o, target_card="Forest"),
+            ],
+        )
+        self.assertIn(take, self.roller.deck.deck)
+        self.assertNotIn(give, self.roller.deck.deck)
+        self.assertIn(give, self.other.deck.deck)
+        self.assertEqual((give.owner, take.owner), (self.other, self.roller))
+        self.assertEqual(self.roller.bank, 2)
+
+    def _assert_pays_five_instead(self, bc: BusinessCenter, players: list) -> None:
+        r = self.roller.name
+        self.roller.bank = 2
+        events = bc.trigger(players)
+        self.assertEqual(events, [Event(type="bc_activate", player=r), Event(type="bc_bot_payout", player=r, value=5)])
+        self.assertEqual(self.roller.bank, 7)
+
+    def test_business_center_declined_swap_pays_five(self):
+        bc = self._owned(BusinessCenter(), self.roller)
+        with patch.object(self.roller, "chooseBusinessCenterSwap", return_value=None):
+            self._assert_pays_five_instead(bc, self.game.players)
+
+    def test_business_center_without_a_target_pays_five(self):
+        bc = self._owned(BusinessCenter(), self.roller)
+        self._assert_pays_five_instead(bc, [self.roller])
+
+    def test_business_center_target_with_no_cards_pays_five(self):
+        bc = self._owned(BusinessCenter(), self.roller)
+        self.other.deck.deck = []
+        with patch.object(self.roller, "chooseBusinessCenterSwap") as choose:
+            self._assert_pays_five_instead(bc, self.game.players)
+        choose.assert_not_called()
+
+    def test_business_center_offers_a_swap_with_a_one_card_target(self):
+        bc = self._owned(BusinessCenter(), self.roller)
+        self.other.deck.deck = []
+        only = self._owned(Blue("Ranch", 2, 1, 1, [2]), self.other)
+        with patch.object(self.roller, "chooseBusinessCenterSwap", return_value=None) as choose:
+            bc.trigger(self.game.players)
+        self.assertEqual(choose.call_args.args[2], [only])
+
+    def test_business_center_on_someone_elses_turn(self):
+        bc = self._owned(BusinessCenter(), self.other)
+        self.roller.bank = self.other.bank = 4
+        self.assertEqual(bc.trigger(self.game.players), [Event(type="bc_skip")])
+        self.assertEqual((self.roller.bank, self.other.bank), (4, 4))
 
 
 class TestCardOrdering(unittest.TestCase):
@@ -500,7 +621,6 @@ class TestDisplayContract(unittest.TestCase):
 
     def test_renderer_abc_requires_show_state(self):
         """A Renderer subclass that omits show_state cannot be instantiated."""
-        from events import Event  # noqa: PLC0415
         from harmonictook import Renderer  # noqa: PLC0415
 
         class IncompleteDisplay(Renderer):
