@@ -2,14 +2,24 @@
 # -*- coding: UTF-8 -*-
 # tests/test_tournament.py — Tests for the Swiss tournament harness
 
+from __future__ import annotations
+
+import io
 import json
 import os
 import random
+import re
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
 
+import pytest
+
+import tournament
 from bots import EVBot, ThoughtfulBot
-from harmonictook import Bot, PassBot
+from events import Event
+from harmonictook import Blue, Bot, Game, PassBot, UpgradeCard
 from tournament import (
     RoundResult,
     TournamentPlayer,
@@ -18,7 +28,10 @@ from tournament import (
     _run_table,
     _seeded_tables,
     _striped_tables,
+    _write_game_record,
     make_evbot,
+    print_standings,
+    run_swiss_tournament,
 )
 
 
@@ -204,6 +217,234 @@ class TestWriteGameRecord(unittest.TestCase):
             self.assertEqual(winner_entry["label"], "T")
         finally:
             os.unlink(path)
+
+
+class TestGameRecordContents(unittest.TestCase):
+    """_write_game_record: every field of a record, from a hand-built end state and event history."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "records.jsonl")
+        self.game = Game(players=2)
+        self.ann, self.bob = self.game.players
+        self.ann.name, self.bob.name = "Ann", "Zoë"  # tournament players are named by their label
+        self.instances = {"Ann": self.ann, "Zoë": self.bob}
+        station = UpgradeCard("Train Station")
+        station.owner = self.ann
+        self.ann.deck.append(station)
+        for _ in range(2):
+            ranch = Blue("Ranch", 2, 1, 1, [2])
+            ranch.owner = self.bob
+            self.bob.deck.append(ranch)
+        self.ann.bank, self.bob.bank = 9, 4
+        self.game.winner = self.ann
+        self.game.turn_number = 17
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, events: list) -> dict:
+        _write_game_record(self.path, self.game, self.instances, {"Ann": 50, "Zoë": 31}, events)
+        with open(self.path, encoding="utf-8") as f:
+            return json.loads(f.readlines()[-1])
+
+    def test_card_payouts_count_only_paying_events_by_their_recipient(self):
+        record = self._write(
+            [
+                Event(type="payout", player="Ann", value=3),  # no card: not a card payout
+                Event(type="payout", player="Ann", card="Wheat Field", value=1),
+                Event(type="buy", player="Ann", card="Ranch", value=1),  # spending, not income
+                Event(type="payout", player="Ann", card="Wheat Field", value=1),
+                Event(type="card_activates", player="Zoë", card="Ranch", value=2),
+                Event(type="steal", player="Ann", target="Zoë", card="Cafe", value=2),
+                Event(type="payout", player="Zed", card="Mine", value=5),  # not at this table
+                Event(type="collect", player="Zoë", target="Ann", card="Stadium", value=4),
+            ]
+        )
+        payouts = {p["label"]: p["card_payouts"] for p in record["players"]}
+        self.assertEqual(
+            payouts,
+            {
+                "Ann": {"Wheat Field": {"fires": 2, "total": 2}, "Cafe": {"fires": 1, "total": 2}},
+                "Zoë": {"Stadium": {"fires": 1, "total": 4}},
+            },
+        )
+
+    def test_record_fields(self):
+        record = self._write([])
+        self.assertEqual((record["turns"], record["n_players"]), (17, 2))
+        ann, bob = record["players"]
+        self.assertEqual(
+            {k: ann[k] for k in ("label", "bot_type", "winner", "score", "bank", "landmarks", "deck")},
+            {
+                "label": "Ann",
+                "bot_type": type(self.ann).__name__,
+                "winner": True,
+                "score": 50,
+                "bank": 9,
+                "landmarks": ["Train Station"],
+                "deck": {"Wheat Field": 1, "Bakery": 1},
+            },
+        )
+        self.assertEqual((bob["winner"], bob["score"], bob["landmarks"]), (False, 31, []))
+        self.assertEqual(bob["deck"], {"Wheat Field": 1, "Bakery": 1, "Ranch": 2})
+        self.assertEqual(bob["label"], "Zoë")
+        for player in (ann, bob):
+            self.assertIsInstance(player["eruv"], float)
+            self.assertIsInstance(player["income_ev"], float)
+            self.assertGreater(player["income_ev"], 0)
+            self.assertEqual(player["income_ev"], round(player["income_ev"], 4))
+
+    def test_records_append_one_line_per_game(self):
+        self._write([])
+        self._write([])
+        with open(self.path, encoding="utf-8") as f:
+            self.assertEqual(len(f.readlines()), 2)
+
+
+class TestRunTableOutputs(unittest.TestCase):
+    """_run_table: the stats line, the score bookkeeping, and how a draw rates."""
+
+    def test_stats_line_and_scores(self):
+        random.seed(7)
+        players = [
+            TournamentPlayer(label="Pass", player_factory=PassBot),
+            TournamentPlayer(label="Thinké", player_factory=ThoughtfulBot),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            stats, records = os.path.join(tmp, "stats.txt"), os.path.join(tmp, "records.jsonl")
+            result = _run_table(players, stats_path=stats, records_path=records)
+            with open(stats, encoding="utf-8") as f:
+                lines = f.readlines()
+            with open(records, encoding="utf-8") as f:
+                record = json.loads(f.read())
+        scores = result.finish_scores
+        self.assertEqual(len(lines), 1)
+        self.assertRegex(lines[0], rf"^turns=\d+  n=2  Pass={scores['Pass']}  Thinké={scores['Thinké']}\n$")
+        self.assertEqual([tp.scores for tp in players], [[scores["Pass"]], [scores["Thinké"]]])
+        thinker = next(p for p in record["players"] if p["label"] == "Thinké")
+        self.assertTrue(thinker["card_payouts"], "the players' events are credited to their table labels")
+
+    def test_each_pair_is_scored_once_against_pre_game_ratings(self):
+        """Every pair at the table is one result for each side: win 1, draw 0.5, loss 0, at the opponent's old rating."""
+        players = [
+            TournamentPlayer(label="A", player_factory=ThoughtfulBot, rating=1400.0, rd=100.0),
+            TournamentPlayer(label="B", player_factory=ThoughtfulBot, rating=1500.0, rd=200.0),
+            TournamentPlayer(label="C", player_factory=ThoughtfulBot, rating=1600.0, rd=300.0),
+        ]
+        finish = {"A": 20, "B": 10, "C": 20}
+        seen = {}
+
+        def record_update(rating, rd, results):
+            seen[rating] = results
+            return rating + 1.0, rd
+
+        with patch("tournament.finish_score", side_effect=lambda player, game: finish[player.name]), patch(
+            "tournament._glicko_update", side_effect=record_update
+        ):
+            result = _run_table(players)
+        self.assertEqual(seen[1400.0], [(1500.0, 200.0, 1.0), (1600.0, 300.0, 0.5)])
+        self.assertEqual(seen[1500.0], [(1400.0, 100.0, 0.0), (1600.0, 300.0, 0.0)])
+        self.assertEqual(seen[1600.0], [(1400.0, 100.0, 0.5), (1500.0, 200.0, 1.0)])
+        self.assertEqual(result.rating_deltas, {"A": 1.0, "B": 1.0, "C": 1.0})
+        self.assertEqual(result.table, ["A", "C", "B"])
+
+    def test_a_draw_moves_neither_rating(self):
+        players = [
+            TournamentPlayer(label="A", player_factory=ThoughtfulBot),
+            TournamentPlayer(label="B", player_factory=ThoughtfulBot),
+        ]
+        with patch("tournament.finish_score", return_value=30):
+            result = _run_table(players)
+        for tp in players:
+            self.assertAlmostEqual(tp.rating, 1500.0)
+            self.assertAlmostEqual(result.rating_deltas[tp.label], 0.0)
+            self.assertLess(tp.rd, tournament._GLICKO_RD_INIT, "a game played still shrinks the rating deviation")
+
+
+def _fast_field(n: int) -> list[TournamentPlayer]:
+    return [TournamentPlayer(label=f"P{i}", player_factory=ThoughtfulBot if i % 2 else Bot) for i in range(n)]
+
+
+class TestPrintStandings(unittest.TestCase):
+    def test_print_standings_ranks_by_rating_with_average_score(self):
+        players = [
+            TournamentPlayer(label="Low", player_factory=Bot, rating=1400.4, rd=80.6, scores=[30, 40]),
+            TournamentPlayer(label="High", player_factory=Bot, rating=1600.0, rd=50.0, scores=[50]),
+            TournamentPlayer(label="New", player_factory=Bot, rating=1500.0, rd=350.0, scores=[]),
+        ]
+        with redirect_stdout(io.StringIO()) as out:
+            print_standings(players, after_round=3)
+        self.assertIn("Standings after Round 3", out.getvalue())
+        rows = [line.split() for line in out.getvalue().splitlines() if re.match(r"\s+\d+\s", line)]
+        self.assertEqual(
+            rows,
+            [
+                ["1", "High", "1600", "±", "50", "50.0"],
+                ["2", "New", "1500", "±", "350", "0.0"],
+                ["3", "Low", "1400", "±", "81", "35.0"],
+            ],
+        )
+
+
+@pytest.mark.slow
+class TestSwissTournament(unittest.TestCase):
+    """run_swiss_tournament and tournament.main on a small, fast field (about a second per tournament day)."""
+
+    def _run(self, entries: list[TournamentPlayer], n_days: int = 1, verbose: bool = True):
+        random.seed(3)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()) as out:
+            stats, records = os.path.join(tmp, "stats.txt"), os.path.join(tmp, "records.jsonl")
+            ranked = run_swiss_tournament(
+                entries, n_days=n_days, verbose=verbose, stats_path=stats, records_path=records
+            )
+            with open(stats, encoding="utf-8") as f:
+                table_sizes = [int(re.search(r"  n=(\d+)  ", line).group(1)) for line in f]  # type: ignore[union-attr]
+            with open(records, encoding="utf-8") as f:
+                n_records = len(f.readlines())
+        return ranked, table_sizes, n_records, out.getvalue()
+
+    def test_one_day_plays_pairs_pairs_triples_quads(self):
+        entries = _fast_field(10)
+        ranked, table_sizes, n_records, _ = self._run(entries)
+        self.assertEqual(table_sizes, [2] * 6 + [2] * 6 + [3] * 4 + [4] * 3)
+        self.assertEqual(n_records, 19)
+        self.assertEqual(
+            sorted(tp.label for tp in ranked), sorted([f"P{i}" for i in range(10)] + ["Random1", "Random2"])
+        )
+        self.assertTrue(all(tp.player_factory is Bot for tp in ranked if tp.label.startswith("Random")))
+        self.assertEqual([len(tp.scores) for tp in ranked], [4] * 12)
+        self.assertEqual([tp.rating for tp in ranked], sorted((tp.rating for tp in ranked), reverse=True))
+
+    def test_each_day_adds_four_rounds(self):
+        ranked, table_sizes, _, out = self._run(_fast_field(12), n_days=2)
+        self.assertEqual(table_sizes, ([2] * 6 + [2] * 6 + [3] * 4 + [4] * 3) * 2)
+        self.assertEqual([len(tp.scores) for tp in ranked], [8] * 12)
+        self.assertEqual(re.findall(r"Day (\d) of 2", out), ["1", "2"])
+        self.assertEqual(re.findall(r"Standings after Round (\d)", out), [str(n) for n in range(1, 9)])
+
+    def test_quiet_run_prints_nothing(self):
+        *_, out = self._run(_fast_field(12), verbose=False)
+        self.assertEqual(out, "")
+
+    def test_main_runs_the_default_field_with_cli_options(self):
+        def run_main(argv: list[str]) -> list[str]:
+            with tempfile.TemporaryDirectory() as tmp:
+                stats = os.path.join(tmp, "stats.txt")
+                records = os.path.join(tmp, "records.jsonl")
+                with patch("tournament._default_swiss_field", return_value=_fast_field(12)), patch(
+                    "sys.argv", ["tournament.py", *argv, "--stats", stats, "--records", records]
+                ), redirect_stdout(io.StringIO()):
+                    tournament.main()
+                with open(records, encoding="utf-8") as f:
+                    self.assertEqual(len(f.readlines()), 19 * (2 if "2" in argv else 1))
+                with open(stats, encoding="utf-8") as f:
+                    return f.readlines()
+
+        first = run_main(["--seed", "11"])
+        self.assertEqual(len(first), 19)
+        self.assertEqual(run_main(["--seed", "11"]), first, "--seed makes the tournament reproducible")
+        self.assertEqual(len(run_main(["--days", "2", "--seed", "5"])), 38)
 
 
 class TestDefaultSwissField(unittest.TestCase):
