@@ -7,7 +7,7 @@ Work items live in [GitHub issues](https://github.com/Jurph/harmonictook/issues)
 1. #16: Agent play, starting with #17 (observation/legal-action schema) and #18 (`DecisionPort`)
 2. #15: File split, but only after its circular-import prerequisite
 
-Independent of that order: #26 (shared test factories), #28 (ruff + type checker in CI), #29 (in-app setup screen for `--mode color`).
+Independent of that order: #26 (shared test factories), #29 (in-app setup screen for `--mode color`).
 
 ## Keep: seams worth preserving
 
