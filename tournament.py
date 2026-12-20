@@ -22,10 +22,17 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable
 
+from bots import (
+    CoverageBot,
+    EVBot,
+    FromageBot,
+    ImpatientBot,
+    KinematicBot,
+    MarathonBot,
+    ThoughtfulBot,
+)
 from harmonictook import Bot, Game, Player, PlayerDeck, RecordingDisplay, UpgradeCard
-from bots import EVBot, FromageBot, ImpatientBot, KinematicBot, MarathonBot, ThoughtfulBot, CoverageBot  # noqa: F401 (re-exported for callers)
 from strategy import pmf_mean, round_pmf, tuv_expected
-
 
 _GLICKO_Q: float = math.log(10.0) / 400.0
 _GLICKO_RD_INIT: float = 350.0

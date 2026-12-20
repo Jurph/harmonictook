@@ -2,8 +2,21 @@
 # -*- coding: UTF-8 -*-
 # tests/test_cards.py — Card trigger mechanics and sort ordering tests
 
+import io
+import sys
 import unittest
-from harmonictook import Game, Blue, Green, Red, Card, Stadium, TVStation, BusinessCenter, UpgradeCard
+
+from harmonictook import (
+    Blue,
+    BusinessCenter,
+    Card,
+    Game,
+    Green,
+    Red,
+    Stadium,
+    TVStation,
+    UpgradeCard,
+)
 
 
 class TestCards(unittest.TestCase):
@@ -371,7 +384,6 @@ class TestDisplayContract(unittest.TestCase):
     def test_null_display_show_state_is_silent(self):
         """NullDisplay.show_state() produces no output."""
         from harmonictook import NullDisplay  # noqa: PLC0415
-        import io, sys  # noqa: E401
         game = Game(players=2)
         buf = io.StringIO()
         sys.stdout = buf
@@ -384,7 +396,6 @@ class TestDisplayContract(unittest.TestCase):
     def test_plain_text_display_show_state_contains_player_names(self):
         """PlainTextDisplay.show_state() prints each player's name."""
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
-        import io, sys  # noqa: E401
         game = Game(players=2)
         buf = io.StringIO()
         sys.stdout = buf
@@ -399,7 +410,6 @@ class TestDisplayContract(unittest.TestCase):
     def test_plain_text_display_show_state_contains_market(self):
         """PlainTextDisplay.show_state() prints the word 'Market' and at least one card name."""
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
-        import io, sys  # noqa: E401
         game = Game(players=2)
         buf = io.StringIO()
         sys.stdout = buf
@@ -416,6 +426,7 @@ class TestDisplayContract(unittest.TestCase):
         import io  # noqa: PLC0415
         from contextlib import redirect_stdout  # noqa: PLC0415
         from typing import get_args  # noqa: PLC0415
+
         from events import Event, EventType  # noqa: PLC0415
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
         all_types = set(get_args(EventType))
@@ -439,6 +450,7 @@ class TestDisplayContract(unittest.TestCase):
         """A Business Center swap line names the card given, the partner, and the card taken."""
         import io  # noqa: PLC0415
         from contextlib import redirect_stdout  # noqa: PLC0415
+
         from events import event_bc_swap  # noqa: PLC0415
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
         buf = io.StringIO()

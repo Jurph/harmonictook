@@ -3,9 +3,18 @@
 # tests/test_game.py — Game class creation, state, and refresh_market tests
 
 import unittest
-from unittest.mock import ANY, patch, MagicMock
-from harmonictook import Game, Human, TVStation, GameState, NullDisplay, PlainTextDisplay
+from unittest.mock import ANY, MagicMock, patch
+
+import harmonictook
 from bots import ThoughtfulBot
+from harmonictook import (
+    Game,
+    GameState,
+    Human,
+    NullDisplay,
+    PlainTextDisplay,
+    TVStation,
+)
 
 
 class TestGameCreation(unittest.TestCase):
@@ -99,7 +108,6 @@ class TestMain(unittest.TestCase):
     @patch('builtins.print')
     def testMainCreatesGameAndRuns(self, mock_print, mock_input):
         """Verify main() constructs a Game, runs it, then exits on Quit; humans are prompted on the screen the game renders to."""
-        import harmonictook
         mock_game = MagicMock()
         with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls:
             with patch('sys.argv', ['harmonictook.py', '--bots', '2']):
@@ -112,7 +120,6 @@ class TestMain(unittest.TestCase):
     @patch('builtins.print')
     def testMainDefaultArgs(self, mock_print, mock_input):
         """With no flags, main() asks the setup questions on its display and builds the Game from that roster."""
-        import harmonictook
         mock_game = MagicMock()
         roster = [harmonictook.Seat("human", "Ann"), harmonictook.Seat("easy")]
         with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls, \
@@ -126,7 +133,6 @@ class TestMain(unittest.TestCase):
 
     def testMainRejectsTablesOutsideTwoToFour(self):
         """Bad --bots/--humans combinations exit with a usage error before any Game is built."""
-        import harmonictook
         for argv in (['--bots', '1'], ['--humans', '3', '--bots', '2'], ['--bots', '-1', '--humans', '2']):
             with self.subTest(argv=argv), patch('harmonictook.Game') as mock_game_cls, \
                     patch('sys.argv', ['harmonictook.py', *argv]), patch('sys.stderr'):

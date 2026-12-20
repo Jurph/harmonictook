@@ -3,19 +3,49 @@
 # tests/test_strategy.py — TDD tests for the strategy.py EV valuation library
 
 import unittest
-from harmonictook import Blue, Green, Red, Stadium, TVStation, BusinessCenter, UpgradeCard, Game
-from strategy import (
-    ONE_DIE_PROB, TWO_DIE_PROB, P_DOUBLES,
-    p_hits, portfolio_ev, portfolio_coverage, delta_ev, delta_coverage,
-    coverage_value, score_purchase_options,
-    _die_pmf, _convolve, _landmark_cost_remaining, _prob_win_in_n_rounds,
-    own_turn_pmf, opponent_turn_pmf, round_pmf,
-    pmf_mean, pmf_variance, pmf_percentile, pmf_mass_at_least,
-    prob_victory_within_n_rounds,
-    tuv_expected, tuv_percentile, tuv_variance, delta_tuv,
+
+from bots import CoverageBot, EVBot
+from harmonictook import (
+    Blue,
+    BusinessCenter,
+    Game,
+    Green,
+    Red,
+    Stadium,
+    TVStation,
+    UpgradeCard,
 )
-from bots import EVBot, CoverageBot
-from tournament import finish_score
+from strategy import (
+    ONE_DIE_PROB,
+    P_DOUBLES,
+    TWO_DIE_PROB,
+    _convolve,
+    _die_pmf,
+    _landmark_cost_remaining,
+    _num_dice,
+    _own_turn_coverage,
+    _prob_win_in_n_rounds,
+    coverage_value,
+    delta_coverage,
+    delta_ev,
+    delta_tuv,
+    opponent_turn_pmf,
+    own_turn_pmf,
+    p_hits,
+    pmf_mass_at_least,
+    pmf_mean,
+    pmf_percentile,
+    pmf_variance,
+    portfolio_coverage,
+    portfolio_ev,
+    prob_victory_within_n_rounds,
+    round_pmf,
+    score_purchase_options,
+    tuv_expected,
+    tuv_percentile,
+    tuv_variance,
+)
+from tournament import _GLICKO_RD_MIN, _glicko_update, finish_score
 
 
 class TestProbabilityTables(unittest.TestCase):
@@ -462,7 +492,6 @@ class TestEVBot(unittest.TestCase):
 
     def test_accepts_card_objects_without_game(self):
         """Card objects are scored directly; result is a string name from the options."""
-        from harmonictook import Blue
         card1 = Blue("Wheat Field", 1, 1, 1, [1])
         card2 = Blue("Mine", 5, 6, 5, [9])
         card1.owner = self.bot
@@ -528,7 +557,6 @@ class TestCoverageBotChooseCard(unittest.TestCase):
 
     def test_landmark_beats_establishment(self):
         """A landmark is always chosen over a coverage-expanding establishment."""
-        from harmonictook import UpgradeCard
         ranch = Blue("Ranch", 2, 1, 1, [2])        # covers new slot
         train = UpgradeCard("Train Station")
         ranch.owner = self.bot
@@ -543,8 +571,6 @@ class TestCoverageBotChooseCard(unittest.TestCase):
         uses only a Mine (hitsOn=[9]): die=9 is unreachable with 1 die, so 1-die coverage
         is 0.0 and 2-die coverage is P(9 on 2d6) = 4/36.
         """
-        from harmonictook import UpgradeCard, Blue
-        from strategy import delta_coverage, _own_turn_coverage
         bot = CoverageBot(name="TSTestBot")
         bot.deck.deck.clear()
         mine = Blue("Mine", 5, 6, 5, [9])
@@ -557,24 +583,18 @@ class TestCoverageBotChooseCard(unittest.TestCase):
 
     def test_delta_coverage_radio_tower(self):
         """Radio Tower coverage = (1 - cov) * cov for re-roll on miss."""
-        from harmonictook import UpgradeCard
-        from strategy import delta_coverage, _own_turn_coverage, _num_dice
         card = UpgradeCard("Radio Tower")
         cov = _own_turn_coverage(self.bot, _num_dice(self.bot))
         self.assertAlmostEqual(delta_coverage(card, self.bot, [self.bot]), (1.0 - cov) * cov, places=10)
 
     def test_delta_coverage_amusement_park(self):
         """Amusement Park coverage = P_DOUBLES * cov for bonus turns on doubles."""
-        from harmonictook import UpgradeCard
-        from strategy import delta_coverage, _own_turn_coverage, _num_dice, P_DOUBLES
         card = UpgradeCard("Amusement Park")
         cov = _own_turn_coverage(self.bot, _num_dice(self.bot))
         self.assertAlmostEqual(delta_coverage(card, self.bot, [self.bot]), P_DOUBLES * cov, places=10)
 
     def test_delta_coverage_shopping_mall(self):
         """Shopping Mall has zero coverage effect."""
-        from harmonictook import UpgradeCard
-        from strategy import delta_coverage
         card = UpgradeCard("Shopping Mall")
         self.assertEqual(delta_coverage(card, self.bot, [self.bot]), 0.0)
 
@@ -672,7 +692,6 @@ class TestDiePMFGuardrails(unittest.TestCase):
 
     def test_returns_copy_not_module_constant(self):
         """Mutating the returned dict must not corrupt the module-level ONE_DIE_PROB."""
-        from strategy import ONE_DIE_PROB
         pmf = _die_pmf(1)
         pmf[1] = 999.0
         self.assertAlmostEqual(ONE_DIE_PROB[1], 1 / 6, places=10)
@@ -1166,32 +1185,27 @@ class TestGlicko(unittest.TestCase):
 
     def test_glicko_update_no_games_unchanged(self):
         """An empty result list leaves rating and RD unchanged."""
-        from tournament import _glicko_update
         r, rd = _glicko_update(1500.0, 200.0, [])
         self.assertAlmostEqual(r, 1500.0, places=6)
         self.assertAlmostEqual(rd, 200.0, places=6)
 
     def test_glicko_update_win_increases_rating(self):
         """Winning a game against an equally-rated opponent raises the rating."""
-        from tournament import _glicko_update
         r, _ = _glicko_update(1500.0, 200.0, [(1500.0, 200.0, 1.0)])
         self.assertGreater(r, 1500.0)
 
     def test_glicko_update_loss_decreases_rating(self):
         """Losing a game against an equally-rated opponent lowers the rating."""
-        from tournament import _glicko_update
         r, _ = _glicko_update(1500.0, 200.0, [(1500.0, 200.0, 0.0)])
         self.assertLess(r, 1500.0)
 
     def test_glicko_update_draw_unchanged(self):
         """Drawing against an equally-rated opponent leaves rating unchanged."""
-        from tournament import _glicko_update
         r, _ = _glicko_update(1500.0, 200.0, [(1500.0, 200.0, 0.5)])
         self.assertAlmostEqual(r, 1500.0, places=6)
 
     def test_glicko_update_rd_decreases_after_games(self):
         """Playing games reduces RD (rating uncertainty shrinks with evidence)."""
-        from tournament import _glicko_update
         _, new_rd = _glicko_update(1500.0, 200.0, [
             (1500.0, 200.0, 1.0),
             (1500.0, 200.0, 0.0),
@@ -1200,7 +1214,6 @@ class TestGlicko(unittest.TestCase):
 
     def test_glicko_rd_floor(self):
         """RD never drops below _GLICKO_RD_MIN=50 even with many games played."""
-        from tournament import _glicko_update, _GLICKO_RD_MIN
         _, rd = _glicko_update(1500.0, 50.1, [(1500.0, 50.0, 0.5)] * 100)
         self.assertGreaterEqual(rd, _GLICKO_RD_MIN)
 

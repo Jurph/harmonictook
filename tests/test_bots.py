@@ -4,11 +4,30 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, Blue, Green, Red, Stadium, TVStation, BusinessCenter, UpgradeCard
+
 from bots import (
-    ThoughtfulBot, EVBot, ImpatientBot, MarathonBot,
-    _with_card_bought, _with_card_appended, _with_card_removed,
-    _card_variance, _kinematic_n,
+    CoverageBot,
+    EVBot,
+    FromageBot,
+    ImpatientBot,
+    KinematicBot,
+    MarathonBot,
+    ThoughtfulBot,
+    _card_variance,
+    _kinematic_n,
+    _with_card_appended,
+    _with_card_bought,
+    _with_card_removed,
+)
+from harmonictook import (
+    Blue,
+    BusinessCenter,
+    Game,
+    Green,
+    Red,
+    Stadium,
+    TVStation,
+    UpgradeCard,
 )
 from strategy import _own_turn_income
 
@@ -64,7 +83,6 @@ class TestBots(unittest.TestCase):
 
     def testBusinessCenterBotSwaps(self):
         """Business Center steal uses the bot's own chooseCard() preference to pick what to take."""
-        from harmonictook import Blue
         testbot = self.testbot
         otherbot = self.otherbot
         testbot.buy("Business Center", self.game.market)
@@ -85,7 +103,6 @@ class TestBots(unittest.TestCase):
 
     def testBusinessCenterBotGivesLowestScore(self):
         """Bot gives away the card with the lowest (sum of hitsOn + cost) score."""
-        from harmonictook import Blue
         testbot = self.testbot
         otherbot = self.otherbot
         testbot.buy("Business Center", self.game.market)
@@ -551,14 +568,12 @@ class TestFromageBot(unittest.TestCase):
     """FromageBot: priority-list bot building a Ranch-Cheese engine."""
 
     def setUp(self):
-        from bots import FromageBot
         self.game = Game(players=2)
         self.bot = FromageBot(name="Fromage")
         self.bot.deposit(50)
 
     def test_buys_ranch_before_cheese_factory_from_scratch(self):
         """FromageBot builds Ranch (cap=3) before Cheese Factory — stage ordering."""
-        from bots import FromageBot
         bot = FromageBot(name="Fromage")
         ranch   = Blue("Ranch", 2, 1, 1, [2])
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
@@ -568,7 +583,6 @@ class TestFromageBot(unittest.TestCase):
 
     def test_buys_cheese_factory_after_three_ranches(self):
         """After buying 3 Ranches, the next PRIORITY entry is Cheese Factory."""
-        from bots import FromageBot
         bot = FromageBot(name="Fromage")
         for _ in range(3):
             r = Blue("Ranch", 2, 1, 1, [2])
@@ -582,7 +596,6 @@ class TestFromageBot(unittest.TestCase):
 
     def test_landmark_beats_any_establishment(self):
         """PRIORITY puts all four landmarks first; landmark must win over any establishment."""
-        from bots import FromageBot
         bot = FromageBot(name="Fromage")
         ranch   = Blue("Ranch", 2, 1, 1, [2])
         ts      = UpgradeCard("Train Station")
@@ -592,7 +605,6 @@ class TestFromageBot(unittest.TestCase):
 
     def test_fallback_avoids_capped_cards(self):
         """When all priority items are satisfied, fallback skips cards at their max cap."""
-        from bots import FromageBot
         bot = FromageBot(name="Fromage")
         for _ in range(3):
             b = Green("Bakery", 3, 1, 1, [2, 3])
@@ -606,19 +618,16 @@ class TestFromageBot(unittest.TestCase):
 
     def test_choosecard_empty_returns_none(self):
         """Empty options list returns None."""
-        from bots import FromageBot
         self.assertIsNone(FromageBot(name="F").chooseCard([]))
 
     def test_empty_name_auto_filled_with_cheese_name(self):
         """FromageBot(name='') gets a random name from FromageBot.NAME_OPTIONS (cheeses)."""
-        from bots import FromageBot
         bot = FromageBot(name="")
         self.assertIn(bot.name, FromageBot.NAME_OPTIONS)
         self.assertNotEqual(bot.name, "")
 
     def test_count_method(self):
         """_count() returns the number of a named card currently in the deck."""
-        from bots import FromageBot
         bot = FromageBot(name="Fromage")
         self.assertEqual(bot._count("Ranch"), 0)
         r = Blue("Ranch", 2, 1, 1, [2])
@@ -773,7 +782,6 @@ class TestKinematicBot(unittest.TestCase):
     """KinematicBot: MarathonBot subclass with kinematic ERUV target."""
 
     def setUp(self):
-        from bots import KinematicBot
         self.game = Game(players=3)
         self.bot = KinematicBot(name="Kinematic", a=0.45, eruv_offset=1)
         self.bot.deposit(20)
@@ -782,7 +790,6 @@ class TestKinematicBot(unittest.TestCase):
 
     def test_inherits_marathon_choosecard(self):
         """KinematicBot uses MarathonBot.chooseCard and returns a valid name."""
-        from bots import KinematicBot
         bot = KinematicBot(name="K", a=0.45, eruv_offset=1)
         bot.deposit(50)
         self.game.current_player_index = 0
@@ -793,14 +800,12 @@ class TestKinematicBot(unittest.TestCase):
 
     def test_target_n_with_no_opponents_falls_back(self):
         """_target_n with only self in players falls back to _leader_n."""
-        from bots import KinematicBot
         bot = KinematicBot(name="K", a=0.45, eruv_offset=1)
         n = bot._target_n([bot])
         self.assertGreaterEqual(n, 1)
 
     def test_target_n_with_opponents_returns_positive(self):
         """_target_n with real opponents returns a positive integer."""
-        from bots import KinematicBot
         game = Game(players=3)
         bot = KinematicBot(name="K", a=0.45, eruv_offset=1)
         bot.deposit(10)
@@ -812,7 +817,6 @@ class TestKinematicBot(unittest.TestCase):
 
     def test_aggressive_offset_gives_smaller_n(self):
         """Higher eruv_offset (more aggressive) yields a smaller or equal target N."""
-        from bots import KinematicBot
         game = Game(players=3)
         for p in game.players:
             p.deposit(10)
@@ -835,13 +839,11 @@ class TestChooseDiceNoArg(unittest.TestCase):
         self.assertIn(bot.chooseDice(), [1, 2])
 
     def test_coveragebot_choosedice_no_train_station(self):
-        from bots import CoverageBot
         bot = CoverageBot(name="C")
         self.assertEqual(bot.chooseDice(), 1)
 
     def test_coveragebot_choosedice_with_train_station_and_low_cards(self):
         """With Train Station and only 1-die cards, CoverageBot should still prefer 1 die."""
-        from bots import CoverageBot
         bot = CoverageBot(name="C")
         bot.hasTrainStation = True
         # Default deck (Wheat Field[1], Bakery[2,3]): 1-die coverage > 2-die coverage
@@ -853,7 +855,6 @@ class TestChooseDiceNoArg(unittest.TestCase):
         self.assertIn(bot.chooseDice(), [1, 2])
 
     def test_fromagebot_choosedice_no_arg(self):
-        from bots import FromageBot
         bot = FromageBot(name="F")
         self.assertIn(bot.chooseDice(), [1, 2])
 

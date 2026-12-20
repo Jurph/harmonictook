@@ -8,13 +8,17 @@ import random
 import tempfile
 import unittest
 
-from harmonictook import Bot, PassBot
 from bots import EVBot, ThoughtfulBot
+from harmonictook import Bot, PassBot
 from tournament import (
+    RoundResult,
+    TournamentPlayer,
+    _avoid_pair_repeats,
+    _default_swiss_field,
+    _run_table,
+    _seeded_tables,
+    _striped_tables,
     make_evbot,
-    TournamentPlayer, RoundResult,
-    _seeded_tables, _striped_tables, _avoid_pair_repeats,
-    _run_table, _default_swiss_field,
 )
 
 

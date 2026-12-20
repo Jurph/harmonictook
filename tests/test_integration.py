@@ -4,7 +4,8 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, NullDisplay, Blue, Green, Red, Stadium
+
+from harmonictook import Blue, Game, Green, NullDisplay, Red, Stadium
 
 
 class TestMidgameIntegration(unittest.TestCase):

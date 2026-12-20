@@ -14,6 +14,12 @@ import random
 
 from harmonictook import Bot, Card, Game, UpgradeCard
 from strategy import (
+    _count_category,
+    _landmark_cost_remaining,
+    _n_landmarks_remaining,
+    _own_turn_coverage,
+    _own_turn_income,
+    _prob_win_in_n_rounds,
     delta_coverage,
     delta_ev,
     own_turn_pmf,
@@ -21,14 +27,7 @@ from strategy import (
     pmf_variance,
     round_pmf,
     score_purchase_options,
-    _count_category,
-    _landmark_cost_remaining,
-    _n_landmarks_remaining,
-    _own_turn_coverage,
-    _own_turn_income,
-    _prob_win_in_n_rounds,
 )
-
 
 
 def _with_card_bought(player: Bot, card: Card, fn) -> float:
@@ -553,7 +552,7 @@ class MarathonBot(Bot):
                 best_pwn, best_var, best_name = p, v, card.name
         return best_name if best_name is not None else random.choice(options).name
 
-    def chooseTarget(self, players: list) -> 'Bot | None':
+    def chooseTarget(self, players: list) -> Bot | None:
         """Steal from the opponent with the lowest ERUV; tiebreak on richest."""
         valid = [p for p in players if not p.isrollingdice]
         if not valid:
@@ -562,7 +561,7 @@ class MarathonBot(Bot):
 
     def chooseBusinessCenterSwap(
         self, target, my_swappable: list, their_swappable: list
-    ) -> 'tuple[Card, Card] | None':
+    ) -> tuple[Card, Card] | None:
         """Give the card whose removal hurts P(win in N) least; take the card that helps most."""
         if not my_swappable or not their_swappable:
             return None

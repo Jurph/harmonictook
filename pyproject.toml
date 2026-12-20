@@ -17,6 +17,7 @@ tui = [
 ]
 dev = [
     "pytest",
+    "ruff~=0.17.8",
     "coverage",
     "codecov",
 ]
@@ -33,6 +34,22 @@ testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "slow: starts a Textual app or otherwise takes more than a moment; skip with -m \"not slow\"",
+]
+
+[tool.ruff]
+target-version = "py38"
+
+[tool.ruff.lint]
+# An explicit list, so a ruff upgrade never turns on new rules by itself.
+select = [
+    "F",        # pyflakes: undefined names, unused imports/variables
+    "E4", "E7", "E9",  # pycodestyle errors: imports, statements, syntax
+    "I",        # import sorting
+    "B",        # bugbear: likely bugs
+    "UP",       # newer syntax for the supported Python versions
+    "RUF100",   # noqa comments that suppress nothing
+    "PLC0415",  # imports inside functions (the deliberate ones are marked noqa)
+    "BLE001",   # catching bare Exception (the deliberate ones are marked noqa)
 ]
 
 [tool.setuptools]

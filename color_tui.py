@@ -18,9 +18,16 @@ from textual.widgets import RichLog, Static
 
 from events import Event
 from harmonictook import (
-    Blue, Game, Green, HumanInput, Red, Renderer, Stadium, TVStation, BusinessCenter,
+    Blue,
+    BusinessCenter,
+    Game,
+    Green,
+    HumanInput,
+    Red,
+    Renderer,
+    Stadium,
+    TVStation,
 )
-
 
 # ── Widgets ───────────────────────────────────────────────────────────────────
 
@@ -273,7 +280,7 @@ def _market_markup(game: Game) -> str:
     return "Market\n" + "\n".join(rows)
 
 
-def _event_to_str(event: Event) -> str | None:  # noqa: C901
+def _event_to_str(event: Event) -> str | None:
     """Convert a game Event to a log string, or None if the event is silent in the TUI."""
     t = event.type
     if t in ColorTUIDisplay.SILENT_EVENTS:

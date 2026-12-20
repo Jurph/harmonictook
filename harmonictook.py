@@ -4,21 +4,41 @@
 
 from __future__ import annotations
 
+import argparse
 import random
 import time
-import argparse
-from functools import total_ordering
-from dataclasses import dataclass, replace
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, replace
+from functools import total_ordering
 from typing import Literal
 
 from events import (
     Event,
-    event_bank_status, event_bc_activate, event_bc_bot_payout, event_bc_skip, event_bc_swap,
-    event_buy, event_buy_failed, event_buy_not_found, event_card_activates, event_collect,
-    event_deck_state, event_doubles_bonus, event_factory_count, event_pass, event_payout,
-    event_payout_skip, event_reroll, event_roll, event_steal, event_steal_activate,
-    event_steal_no_target, event_steal_skip, event_steal_target, event_turn_start, event_win,
+    event_bank_status,
+    event_bc_activate,
+    event_bc_bot_payout,
+    event_bc_skip,
+    event_bc_swap,
+    event_buy,
+    event_buy_failed,
+    event_buy_not_found,
+    event_card_activates,
+    event_collect,
+    event_deck_state,
+    event_doubles_bonus,
+    event_factory_count,
+    event_pass,
+    event_payout,
+    event_payout_skip,
+    event_reroll,
+    event_roll,
+    event_steal,
+    event_steal_activate,
+    event_steal_no_target,
+    event_steal_skip,
+    event_steal_target,
+    event_turn_start,
+    event_win,
 )
 
 
@@ -41,7 +61,7 @@ class GameState:
     events: list[Event]         # full event log for this turn
 
 
-class Player(object):
+class Player:
     """Base class for all players; holds bank, deck, and upgrade flags."""
 
     def __init__(self, name: str = "Player"):
@@ -359,7 +379,7 @@ def get_die_roller(players: list[Player]) -> Player:
 
 # === Define Class Card() === #
 @total_ordering
-class Card(object):
+class Card:
     """Abstract base card; subclasses implement trigger() to define activation behaviour."""
 
     def __init__(self):
@@ -631,7 +651,7 @@ class UpgradeCard(Card):
         setattr(self.owner, self.orangeCards[self.name][2], True)
 
 # "Stores" are wrappers for a deck[] list and a few functions; decks hold Card objects
-class Store(object):
+class Store:
     """Generic sorted collection of Card objects with query and mutation helpers."""
 
     def __init__(self):
@@ -793,8 +813,13 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
     # (for EV functions), so importing at module level would create a circular dependency.
     # By the time setPlayers() is called the module is fully loaded and this resolves cleanly.
     from bots import (  # noqa: PLC0415
-        ThoughtfulBot, EVBot, CoverageBot, ImpatientBot, MarathonBot,
-        FromageBot, KinematicBot,
+        CoverageBot,
+        EVBot,
+        FromageBot,
+        ImpatientBot,
+        KinematicBot,
+        MarathonBot,
+        ThoughtfulBot,
     )
     playerlist = []
     if roster is not None:
@@ -937,7 +962,7 @@ class PlainTextDisplay(Renderer, TextInput):
         market = game.get_market_state()
         print("Market: " + ", ".join(f"{name}×{qty}" for name, qty in sorted(market.items())))
 
-    def _render(self, event: Event) -> None:  # noqa: C901
+    def _render(self, event: Event) -> None:
         t = event.type
         if t == "turn_start":
             print(f"-=-=-= It's {event.player}'s turn =-=-=-")
@@ -1291,7 +1316,7 @@ def main():
         # New Match quits the app and loops here to ask them again.
         while True:
             roster = None if args.bots or args.humans else ask_roster(PlainTextDisplay())
-            app = HarmonicTookApp(make_game=lambda prompter: Game(
+            app = HarmonicTookApp(make_game=lambda prompter, roster=roster: Game(
                 bots=args.bots, humans=args.humans, roster=roster, prompter=prompter))
             app.run()
             if not app.new_match_requested:

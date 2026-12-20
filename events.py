@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-
 EventType = Literal[
     "turn_start", "roll", "reroll", "card_activates",
     "payout", "payout_skip", "factory_count",

@@ -4,9 +4,22 @@
 # Pure functions only: no side effects, no I/O. Returns scores; callers decide how to act.
 
 from __future__ import annotations
+
 import math
 import statistics
-from harmonictook import Blue, Green, Red, Stadium, TVStation, BusinessCenter, Player, Game, Card, UpgradeCard
+
+from harmonictook import (
+    Blue,
+    BusinessCenter,
+    Card,
+    Game,
+    Green,
+    Player,
+    Red,
+    Stadium,
+    TVStation,
+    UpgradeCard,
+)
 
 # ---------------------------------------------------------------------------
 # Probability tables

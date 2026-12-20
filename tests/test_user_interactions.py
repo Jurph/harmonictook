@@ -4,7 +4,16 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, Human, Bot, Blue, NullDisplay, PlainTextDisplay
+
+from harmonictook import (
+    Blue,
+    Bot,
+    BusinessCenter,
+    Game,
+    Human,
+    NullDisplay,
+    PlainTextDisplay,
+)
 
 
 def _human_with_display(name: str = "TestHuman") -> Human:
@@ -166,7 +175,6 @@ class TestHumanBusinessCenterSwap(unittest.TestCase):
     """Human.chooseBusinessCenterSwap uses display.confirm and display.pick_one."""
 
     def test_decline_returns_none(self):
-        from harmonictook import BusinessCenter
         human = _human_with_display()
         bot = Bot(name="Target")
         human.isrollingdice = True
@@ -182,7 +190,6 @@ class TestHumanBusinessCenterSwap(unittest.TestCase):
         self.assertEqual(len(bot.deck.deck), before_bot)
 
     def test_accept_and_swap(self):
-        from harmonictook import BusinessCenter
         human = _human_with_display()
         bot = Bot(name="Target")
         human.isrollingdice = True
@@ -201,7 +208,6 @@ class TestHumanBusinessCenterSwap(unittest.TestCase):
         self.assertIn("Ranch", bot.deck.names())
 
     def test_no_target_gives_coins(self):
-        from harmonictook import BusinessCenter
         human = _human_with_display()
         human.isrollingdice = True
         bc = BusinessCenter()

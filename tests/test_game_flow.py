@@ -4,8 +4,16 @@
 
 import unittest
 from unittest.mock import patch
+
 from events import Event
-from harmonictook import Game, NullDisplay, PlainTextDisplay, RecordingDisplay, TVStation
+from harmonictook import (
+    Card,
+    Game,
+    NullDisplay,
+    PlainTextDisplay,
+    RecordingDisplay,
+    TVStation,
+)
 
 
 class TestBotTurnPacing(unittest.TestCase):
@@ -76,7 +84,6 @@ class TestGameFlow(unittest.TestCase):
 
     def testGetPurchaseOptionsAffordable(self):
         """Verify get_purchase_options() returns Card objects the current player can afford."""
-        from harmonictook import Card
         player = self.game.players[0]
         options = self.game.get_purchase_options()
         self.assertTrue(all(isinstance(c, Card) for c in options),

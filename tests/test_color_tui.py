@@ -10,7 +10,6 @@ import pytest
 from events import Event
 from harmonictook import Game, Human, HumanInput, Renderer
 
-
 # A bot game running on the worker thread can outlive its test's app; a call_from_thread()
 # in flight at shutdown leaves a callback coroutine that Textual never runs. The worker
 # already swallows that shutdown race on purpose, so its warning is noise here.
@@ -152,8 +151,9 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
 
     async def test_player_area_present(self):
         """The Horizontal player area with id='player-area' exists."""
-        from color_tui import HarmonicTookApp  # noqa: PLC0415
         from textual.containers import Horizontal  # noqa: PLC0415
+
+        from color_tui import HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             area = app.query_one("#player-area", Horizontal)
@@ -161,7 +161,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
 
     async def test_placeholder_renders_three_player_panels(self):
         """Placeholder data produces exactly three PlayerPanel widgets."""
-        from color_tui import HarmonicTookApp, PlayerPanel, _PLACEHOLDER_PLAYERS  # noqa: PLC0415
+        from color_tui import _PLACEHOLDER_PLAYERS, HarmonicTookApp, PlayerPanel  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             panels = app.query(PlayerPanel)
@@ -177,7 +177,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
 
     async def test_event_log_present(self):
         """An EventLog widget with id='event-log' exists in the layout."""
-        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             log = app.query_one("#event-log", EventLog)
@@ -202,7 +202,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
 
     async def test_event_log_receives_entries_on_mount(self):
         """EventLog contains at least one rendered line after on_mount() runs."""
-        from color_tui import HarmonicTookApp, EventLog, _PLACEHOLDER_EVENTS  # noqa: PLC0415
+        from color_tui import _PLACEHOLDER_EVENTS, EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
@@ -257,6 +257,7 @@ class TestEventToStr(unittest.TestCase):
     def test_every_event_type_logs_a_line_unless_declared_silent(self):
         """Each EventType yields text, except those in ColorTUIDisplay.SILENT_EVENTS, which yield None."""
         from typing import get_args  # noqa: PLC0415
+
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
         from events import EventType  # noqa: PLC0415
         all_types = set(get_args(EventType))
@@ -425,7 +426,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
 
     async def test_single_event_adds_to_log(self):
         """A single renderable event adds exactly one line to the EventLog."""
-        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             before = len(app.query_one(EventLog).lines)
@@ -442,7 +443,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
 
     async def test_event_text_appears_in_log(self):
         """The player name from a roll event is visible in the rendered EventLog."""
-        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             app.add_events([Event(type="roll", player="Zephyr", value=5)])
@@ -451,7 +452,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
 
     async def test_silent_event_does_not_add_to_log(self):
         """A silent event (collect) does not add a line to the EventLog."""
-        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             before = len(app.query_one(EventLog).lines)
@@ -461,7 +462,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
 
     async def test_mixed_batch_only_adds_renderable_events(self):
         """A batch with silent and renderable events adds only renderable ones."""
-        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             before = len(app.query_one(EventLog).lines)
@@ -517,7 +518,7 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
 
     async def test_bot_game_worker_logs_events(self):
         """A bot-only game started via HarmonicTookApp produces event log entries."""
-        from color_tui import HarmonicTookApp, EventLog  # noqa: PLC0415
+        from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
         app = HarmonicTookApp(make_game=lambda prompter: Game(players=2))
 
         async with app.run_test(size=(120, 40)) as pilot:

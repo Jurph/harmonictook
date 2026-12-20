@@ -4,9 +4,28 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, Player, Bot, Human, PlainTextDisplay, Seat, TextInput, ask_roster, setPlayers
-from bots import (CoverageBot, EVBot, FromageBot, ImpatientBot, KinematicBot, MarathonBot,
-                  ThoughtfulBot)
+
+from bots import (
+    CoverageBot,
+    EVBot,
+    FromageBot,
+    ImpatientBot,
+    KinematicBot,
+    MarathonBot,
+    ThoughtfulBot,
+)
+from harmonictook import (
+    Bot,
+    Game,
+    Human,
+    PlainTextDisplay,
+    Player,
+    Seat,
+    TextInput,
+    ask_roster,
+    get_die_roller,
+    setPlayers,
+)
 
 
 class _ScriptedSetup(TextInput):
@@ -246,7 +265,6 @@ class TestSetPlayers(unittest.TestCase):
 
     def testGetDieRollerValueError(self):
         """Verify get_die_roller() raises ValueError when no player has isrollingdice set."""
-        from harmonictook import get_die_roller
         bot1 = Bot(name="A")
         bot2 = Bot(name="B")
         # Neither player has isrollingdice = True (default is False)
@@ -255,7 +273,6 @@ class TestSetPlayers(unittest.TestCase):
 
     def testGetDieRollerEmptyList(self):
         """Verify get_die_roller() raises ValueError on an empty player list."""
-        from harmonictook import get_die_roller
         with self.assertRaises(ValueError):
             get_die_roller([])
 
