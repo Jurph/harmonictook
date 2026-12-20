@@ -42,6 +42,5 @@ py-modules = [
     "bots",
     "strategy",
     "tournament",
-    "utility",
     "color_tui",
 ]
