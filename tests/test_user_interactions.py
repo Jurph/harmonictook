@@ -211,5 +211,26 @@ class TestHumanBusinessCenterSwap(unittest.TestCase):
         self.assertEqual(human.bank, bank_before + 5)
 
 
+class TestPlainTextConfirm(unittest.TestCase):
+    """PlainTextDisplay.confirm(): y/n answers, and a blank answer under a "[y/N]" default."""
+
+    @patch('builtins.print')
+    def test_blank_answer_returns_the_default(self, _):
+        for default in (False, True):
+            with self.subTest(default=default), patch('builtins.input', return_value='  '):
+                self.assertIs(PlainTextDisplay().confirm("Custom names? ", default=default), default)
+
+    @patch('builtins.print')
+    def test_blank_answer_without_a_default_asks_again(self, _):
+        with patch('builtins.input', side_effect=['', 'n']) as mock_input:
+            self.assertFalse(PlainTextDisplay().confirm("Swap cards? "))
+        self.assertEqual(mock_input.call_count, 2)
+
+    @patch('builtins.print')
+    def test_typed_answer_overrides_the_default(self, _):
+        with patch('builtins.input', return_value='y'):
+            self.assertTrue(PlainTextDisplay().confirm("Custom names? ", default=False))
+
+
 if __name__ == "__main__":
     unittest.main(buffer=True)

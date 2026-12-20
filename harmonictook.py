@@ -855,8 +855,12 @@ class HumanInput(ABC):
         ...
 
     @abstractmethod
-    def confirm(self, prompt: str) -> bool:
-        """Ask the user a yes/no question; return True for yes, False for no."""
+    def confirm(self, prompt: str, default: bool | None = None) -> bool:
+        """Ask the user a yes/no question; return True for yes, False for no.
+
+        With a default, a blank answer returns it (the "[y/N]" convention);
+        without one, the question repeats until the user answers.
+        """
         ...
 
     @abstractmethod
@@ -954,10 +958,12 @@ class PlainTextDisplay(Renderer, HumanInput):
             except ValueError:
                 print("Please enter a number.")
 
-    def confirm(self, prompt: str) -> bool:
-        """Y/N prompt via stdin."""
+    def confirm(self, prompt: str, default: bool | None = None) -> bool:
+        """Y/N prompt via stdin; a blank answer returns default when one is given."""
         while True:
-            choice = input(prompt).lower()
+            choice = input(prompt).strip().lower()
+            if not choice and default is not None:
+                return default
             if "y" in choice:
                 return True
             if "n" in choice:

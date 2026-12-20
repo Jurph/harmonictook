@@ -61,7 +61,7 @@ class _FakeBridge:
     def ask_pick_one(self, options: list, formatter) -> object:
         return options[self.pick_index]
 
-    def ask_confirm(self, prompt: str) -> bool:
+    def ask_confirm(self, prompt: str, default: bool | None = None) -> bool:
         return False
 
 
@@ -607,6 +607,26 @@ class TestHumanKeyHandling(unittest.IsolatedAsyncioTestCase):
                     await self._press(pilot, key)
                     thread.join(timeout=2.0)
                 self.assertEqual(answers, [expected])
+
+    async def test_enter_answers_confirm_only_when_it_has_a_default(self):
+        """Enter returns the default of a "[y/N]" question; without a default it waits for y or n."""
+        app = self._app()
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause()
+            thread, answers = _ask_in_thread(app.game_display.confirm, "Custom names? [y/N] ", False)
+            await pilot.pause(0.1)
+            await self._press(pilot, "enter")
+            thread.join(timeout=2.0)
+            self.assertEqual(answers, [False])
+
+            thread, answers = _ask_in_thread(app.game_display.confirm, "Swap cards? ")
+            await pilot.pause(0.1)
+            await self._press(pilot, "enter")
+            await pilot.pause(0.1)
+            self.assertTrue(thread.is_alive(), "Enter answered a question that has no default")
+            await self._press(pilot, "y")
+            thread.join(timeout=2.0)
+        self.assertEqual(answers, [True])
 
     async def test_keys_before_a_prompt_do_not_answer_it(self):
         """Keys pressed while nothing is being asked are not applied to the next prompt."""

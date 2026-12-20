@@ -353,6 +353,7 @@ class HarmonicTookApp(App):
         self._answer_ready = threading.Event()
         self._answer: object = None
         self._prompt_mode: str | None = None   # "pick_one" | "confirm" | None
+        self._confirm_default: bool | None = None  # answer for Enter in confirm mode, if any
         self._prompt_options: list = []
         self._key_buffer: str = ""
         self._last_prompt: str = ""
@@ -467,14 +468,14 @@ class HarmonicTookApp(App):
         self._answer_ready.wait()
         return self._answer
 
-    def ask_confirm(self, prompt: str) -> bool:
-        """Show a yes/no prompt and block until the player answers.
+    def ask_confirm(self, prompt: str, default: bool | None = None) -> bool:
+        """Show a yes/no prompt and block until the player answers; Enter answers default if given.
 
         Must run on a worker thread: the app's own thread is the one that reads the keys.
         """
         self._refuse_ui_thread("ask_confirm")
         self._answer_ready.clear()
-        self.call_from_thread(self._show_confirm_prompt, prompt)
+        self.call_from_thread(self._show_confirm_prompt, prompt, default)
         self._answer_ready.wait()
         return bool(self._answer)
 
@@ -509,9 +510,10 @@ class HarmonicTookApp(App):
         self._key_buffer = ""
         self._refresh_io_panel()
 
-    def _show_confirm_prompt(self, prompt: str) -> None:
+    def _show_confirm_prompt(self, prompt: str, default: bool | None) -> None:
         """Update IOPanel with a yes/no prompt and enter confirm mode."""
         self._prompt_mode = "confirm"
+        self._confirm_default = default
         self.query_one(IOPanel).update(prompt.replace("[", "\\["))
 
     def _write_info(self, content: str) -> None:
@@ -604,6 +606,9 @@ class HarmonicTookApp(App):
             elif event.character in ("n", "N"):
                 event.stop()
                 self._resolve(False)
+            elif event.key == "enter" and self._confirm_default is not None:
+                event.stop()
+                self._resolve(self._confirm_default)
         elif self._prompt_mode == "pick_one":
             if event.key == "backspace":
                 self._key_buffer = self._key_buffer[:-1]
@@ -643,7 +648,7 @@ class TUIBridge(Protocol):
     def render_state(self, game: Game) -> None: ...
     def render_info(self, content: str) -> None: ...
     def ask_pick_one(self, options: list, formatter: callable) -> object: ...
-    def ask_confirm(self, prompt: str) -> bool: ...
+    def ask_confirm(self, prompt: str, default: bool | None = None) -> bool: ...
 
 
 class ColorTUIDisplay(Renderer, HumanInput):
@@ -674,9 +679,9 @@ class ColorTUIDisplay(Renderer, HumanInput):
         """Show a numbered menu and block until the player picks; must run on a worker thread."""
         return self._bridge.ask_pick_one(options, formatter)
 
-    def confirm(self, prompt: str) -> bool:
+    def confirm(self, prompt: str, default: bool | None = None) -> bool:
         """Ask a yes/no question and block until the player answers; must run on a worker thread."""
-        return self._bridge.ask_confirm(prompt)
+        return self._bridge.ask_confirm(prompt, default)
 
     def show_info(self, content: str) -> None:
         self._bridge.render_info(content)
