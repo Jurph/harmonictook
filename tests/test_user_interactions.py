@@ -41,13 +41,13 @@ class TestHumanChooseDice(unittest.TestCase):
     def test_picks_two_dice(self):
         human = _human_with_display()
         human.hasTrainStation = True
-        with patch("builtins.input", return_value="2"):
+        with patch("builtins.input", side_effect=["2"]):
             self.assertEqual(human.chooseDice(), 2)
 
     def test_picks_one_die(self):
         human = _human_with_display()
         human.hasTrainStation = True
-        with patch("builtins.input", return_value="1"):
+        with patch("builtins.input", side_effect=["1"]):
             self.assertEqual(human.chooseDice(), 1)
 
     def test_no_train_station_always_one(self):
@@ -73,13 +73,13 @@ class TestHumanChooseReroll(unittest.TestCase):
     def test_yes_returns_true(self):
         human = _human_with_display()
         human.hasRadioTower = True
-        with patch("builtins.input", return_value="y"):
+        with patch("builtins.input", side_effect=["y"]):
             self.assertTrue(human.chooseReroll())
 
     def test_no_returns_false(self):
         human = _human_with_display()
         human.hasRadioTower = True
-        with patch("builtins.input", return_value="n"):
+        with patch("builtins.input", side_effect=["n"]):
             self.assertFalse(human.chooseReroll())
 
     def test_no_radio_tower_always_false(self):
@@ -95,7 +95,7 @@ class TestHumanChooseTarget(unittest.TestCase):
         bot = Bot(name="TestBot")
         human.isrollingdice = True
         bot.isrollingdice = False
-        with patch("builtins.input", return_value="1"):
+        with patch("builtins.input", side_effect=["1"]):
             result = human.chooseTarget([human, bot])
         self.assertIs(result, bot)
 
@@ -129,13 +129,13 @@ class TestHumanChooseAction(unittest.TestCase):
     def test_buy(self):
         human = _human_with_display()
         market = Game(players=2).market
-        with patch("builtins.input", return_value="1"):
+        with patch("builtins.input", side_effect=["1"]):
             self.assertEqual(human.chooseAction(market), "buy")
 
     def test_pass(self):
         human = _human_with_display()
         market = Game(players=2).market
-        with patch("builtins.input", return_value="2"):
+        with patch("builtins.input", side_effect=["2"]):
             self.assertEqual(human.chooseAction(market), "pass")
 
     def test_show_cards_then_buy(self):
@@ -158,7 +158,7 @@ class TestHumanChooseCard(unittest.TestCase):
         human = _human_with_display()
         ranch = Blue("Ranch", 2, 1, 1, [2])
         wheat = Blue("Wheat Field", 1, 1, 1, [1])
-        with patch("builtins.input", return_value="1"):
+        with patch("builtins.input", side_effect=["1"]):
             result = human.chooseCard([ranch, wheat])
         self.assertEqual(result, "Ranch")
 
@@ -166,7 +166,7 @@ class TestHumanChooseCard(unittest.TestCase):
         human = _human_with_display()
         ranch = Blue("Ranch", 2, 1, 1, [2])
         wheat = Blue("Wheat Field", 1, 1, 1, [1])
-        with patch("builtins.input", return_value="2"):
+        with patch("builtins.input", side_effect=["2"]):
             result = human.chooseCard([ranch, wheat])
         self.assertEqual(result, "Wheat Field")
 
@@ -223,7 +223,7 @@ class TestPlainTextConfirm(unittest.TestCase):
     @patch("builtins.print")
     def test_blank_answer_returns_the_default(self, _):
         for default in (False, True):
-            with self.subTest(default=default), patch("builtins.input", return_value="  "):
+            with self.subTest(default=default), patch("builtins.input", side_effect=["  "]):
                 self.assertIs(PlainTextDisplay().confirm("Custom names? ", default=default), default)
 
     @patch("builtins.print")
@@ -234,7 +234,7 @@ class TestPlainTextConfirm(unittest.TestCase):
 
     @patch("builtins.print")
     def test_typed_answer_overrides_the_default(self, _):
-        with patch("builtins.input", return_value="y"):
+        with patch("builtins.input", side_effect=["y"]):
             self.assertTrue(PlainTextDisplay().confirm("Custom names? ", default=False))
 
 

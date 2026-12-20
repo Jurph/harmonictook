@@ -106,7 +106,7 @@ class TestRefreshMarket(unittest.TestCase):
 class TestMain(unittest.TestCase):
     """Tests for the main() entry point."""
 
-    @patch("builtins.input", return_value="3")  # '3' → "Quit" in post-game menu
+    @patch("builtins.input", side_effect=["3"])  # '3' → "Quit" in post-game menu; a second prompt raises
     @patch("builtins.print")
     def testMainCreatesGameAndRuns(self, mock_print, mock_input):
         """Verify main() constructs a Game, runs it, then exits on Quit; humans are prompted on the screen the game renders to."""
@@ -116,9 +116,10 @@ class TestMain(unittest.TestCase):
                 harmonictook.main()
         mock_game_cls.assert_called_once_with(bots=2, humans=0, roster=None, prompter=ANY)
         mock_game.run.assert_called_once()
+        mock_input.assert_called_once()
         self.assertIs(mock_game_cls.call_args.kwargs["prompter"], mock_game.run.call_args.kwargs["display"])
 
-    @patch("builtins.input", return_value="3")  # '3' → "Quit" in post-game menu
+    @patch("builtins.input", side_effect=["3"])  # '3' → "Quit" in post-game menu; a second prompt raises
     @patch("builtins.print")
     def testMainDefaultArgs(self, mock_print, mock_input):
         """With no flags, main() asks the setup questions on its display and builds the Game from that roster."""
@@ -132,6 +133,7 @@ class TestMain(unittest.TestCase):
         mock_game_cls.assert_called_once_with(bots=0, humans=0, roster=roster, prompter=ANY)
         self.assertIs(mock_ask.call_args.args[0], mock_game_cls.call_args.kwargs["prompter"])
         mock_game.run.assert_called_once()
+        mock_input.assert_called_once()
 
     def testMainRejectsTablesOutsideTwoToFour(self):
         """Bad --bots/--humans combinations exit with a usage error before any Game is built."""
