@@ -2,6 +2,8 @@
 # -*- coding: UTF-8 -*-
 # tests/test_game_flow.py — Game loop integration tests
 
+from __future__ import annotations
+
 import unittest
 from unittest.mock import patch
 
@@ -118,28 +120,104 @@ class TestGameFlow(unittest.TestCase):
         self.game.run(display=NullDisplay())
         self.assertIs(self.game.winner, player)
 
-    def testRunAmusementParkDoublesLoop(self):
-        """Verify run() gives a player an extra turn when they roll doubles and own Amusement Park."""
-        player = self.game.players[0]
-        player.hasAmusementPark = True
-        call_count = [0]
+    def _run_scripted(self, turns: list[list[bool]], display=None) -> tuple[list[int], list]:
+        """Run the game with next_turn replaced by a script; return whose turn each call was, and its display.
 
-        def mock_next_turn(display=None):
-            call_count[0] += 1
-            if call_count[0] == 1:
-                return [Event(type="roll", player=player.name, value=3, is_doubles=True)]
-            # On the extra Amusement Park turn, give the player all upgrades so the game ends
-            player.hasTrainStation = True
-            player.hasShoppingMall = True
-            player.hasAmusementPark = True
-            player.hasRadioTower = True
-            return [Event(type="roll", player=player.name, value=5, is_doubles=False)]
+        Each script entry is one turn's roll events, as their is_doubles flags (a Radio Tower re-roll
+        is two; an empty list is a turn with no roll event). Once the script runs out, whoever's turn
+        it is wins, so the game always ends.
+        """
+        script = iter(turns)
+        seats = []
+        displays = []
 
-        with patch.object(self.game, "next_turn", side_effect=mock_next_turn):
-            self.game.run(display=NullDisplay())
+        def scripted_next_turn(display=None):
+            seat = self.game.current_player_index
+            seats.append(seat)
+            displays.append(display)
+            rolls = next(script, None)
+            if rolls is None:
+                winner = self.game.players[seat]
+                winner.hasTrainStation = winner.hasShoppingMall = winner.hasAmusementPark = winner.hasRadioTower = True
+                rolls = [False]
+            name = self.game.players[seat].name
+            return [Event(type="bank_status", player=name, value=3)] + [
+                Event(type="roll", player=name, value=4, is_doubles=d) for d in rolls
+            ]
 
-        self.assertGreaterEqual(call_count[0], 2)
-        self.assertIs(self.game.winner, player)
+        with patch.object(self.game, "next_turn", side_effect=scripted_next_turn), patch("builtins.print"):
+            self.game.run(display=display)
+        return seats, displays
+
+    def _bonus_players(self, display: RecordingDisplay) -> list[str]:
+        return [e.player for e in display.events if e.type == "doubles_bonus"]
+
+    def testRunAmusementParkDoublesGivesSamePlayerAnotherTurn(self):
+        """Doubles with the Amusement Park: the same player takes the next turn, and the bonus is announced."""
+        p0 = self.game.players[0]
+        p0.hasAmusementPark = True
+        display = RecordingDisplay()
+        seats, _ = self._run_scripted([[True]], display)
+        self.assertEqual(seats, [0, 0])
+        self.assertEqual(self._bonus_players(display), [p0.name])
+        self.assertIs(self.game.winner, p0)
+
+    def testRunRendersEveryTurnToItsDisplay(self):
+        """Every turn, bonus turns included, is rendered to run()'s display; with none given, to the terminal."""
+        self.game.players[0].hasAmusementPark = True
+        display = RecordingDisplay()
+        _, displays = self._run_scripted([[True]], display)
+        self.assertEqual(displays, [display, display])
+        self.setUp()
+        self.game.players[0].hasAmusementPark = True
+        _, displays = self._run_scripted([[True]])
+        self.assertEqual(len(displays), 2)
+        self.assertTrue(all(isinstance(d, PlainTextDisplay) for d in displays))
+        self.assertIs(displays[0], displays[1])
+
+    def testRunTurnWithoutARollGrantsNoBonus(self):
+        """A turn that produced no roll event counts as not doubles, on a normal or a bonus turn."""
+        self.game.players[0].hasAmusementPark = True
+        seats, _ = self._run_scripted([[]])
+        self.assertEqual(seats, [0, 1])
+        self.setUp()
+        self.game.players[0].hasAmusementPark = True
+        seats, _ = self._run_scripted([[True], []])
+        self.assertEqual(seats, [0, 0, 1])
+
+    def testRunAmusementParkChainsDoublesUntilANonDouble(self):
+        """Each further doubles roll grants another turn; the first non-double passes the turn on."""
+        self.game.players[0].hasAmusementPark = True
+        display = RecordingDisplay()
+        seats, _ = self._run_scripted([[True], [True], [False]], display)
+        self.assertEqual(seats, [0, 0, 0, 1])
+        self.assertEqual(len(self._bonus_players(display)), 2)
+        self.assertIs(self.game.winner, self.game.players[1])
+
+    def testRunDoublesWithoutAmusementParkPassesTheTurn(self):
+        """Doubles without the Amusement Park are an ordinary roll."""
+        display = RecordingDisplay()
+        seats, _ = self._run_scripted([[True]], display)
+        self.assertEqual(seats, [0, 1])
+        self.assertEqual(self._bonus_players(display), [])
+
+    def testRunAmusementParkWithoutDoublesPassesTheTurn(self):
+        """Owning the Amusement Park grants nothing on a non-double."""
+        self.game.players[0].hasAmusementPark = True
+        display = RecordingDisplay()
+        seats, _ = self._run_scripted([[False]], display)
+        self.assertEqual(seats, [0, 1])
+        self.assertEqual(self._bonus_players(display), [])
+
+    def testRunAmusementParkUsesTheFinalRollAfterARadioTowerReroll(self):
+        """Only the kept roll counts: doubles that were re-rolled away grant no extra turn, and vice versa."""
+        self.game.players[0].hasAmusementPark = True
+        seats, _ = self._run_scripted([[True, False]])
+        self.assertEqual(seats, [0, 1])
+        self.setUp()
+        self.game.players[0].hasAmusementPark = True
+        seats, _ = self._run_scripted([[False, True]])
+        self.assertEqual(seats, [0, 0])
 
 
 class TestReset(unittest.TestCase):
