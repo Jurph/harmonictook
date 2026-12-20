@@ -21,7 +21,9 @@ from bots import (
 )
 from harmonictook import (
     Blue,
+    Bot,
     BusinessCenter,
+    Card,
     Game,
     Green,
     Red,
@@ -1079,6 +1081,211 @@ class TestMarathonBotTarget(unittest.TestCase):
             "MarathonBot should target the player closest to winning (lowest ERUV=1), "
             "not the richest opponent (ERUV=4)",
         )
+
+
+def _by_name(scores: dict):
+    """A stub scorer: looks the card up by name and ignores the other arguments."""
+    return lambda card, *args: scores[card.name]
+
+
+def _no_random_fallback():
+    return patch("bots.random.choice", side_effect=AssertionError("a scored choice fell back to random"))
+
+
+_WHEAT, _RANCH, _FOREST = (Blue("Wheat Field", 1, 1, 1, [1]), Blue("Ranch", 2, 1, 1, [2]), Blue("Forest", 5, 3, 1, [5]))
+_BAKERY, _CAFE, _MINE = (Green("Bakery", 3, 1, 1, [2, 3]), Red("Cafe", 4, 2, 1, [3]), Blue("Mine", 5, 6, 5, [9]))
+
+
+class TestScoredChoosers(unittest.TestCase):
+    """Bots that rank options by a score must pick the best-scored option, not merely a valid one.
+
+    The scores are stubbed, so each test pins the chooser's own logic (argmin/argmax, tie-breaks,
+    which players and horizon it scores against) independent of the strategy math. Boards are
+    arranged so the right answer is neither the first option nor the lowest/highest card by sort order.
+    """
+
+    def setUp(self):
+        self.game = Game(players=2)
+
+    # ── ImpatientBot: minimise ERUV, tie-break on lower variance ─────────────────
+
+    def test_impatient_choose_card_takes_lowest_eruv(self):
+        bot = ImpatientBot(name="Impatient")
+        tuv = {"Wheat Field": 9.0, "Ranch": 5.0, "Forest": 7.0}
+        with patch.object(bot, "_tuv_after_buy", side_effect=_by_name(tuv)) as scored, patch.object(
+            bot, "_var_after_buy", return_value=1.0
+        ), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_WHEAT, _RANCH, _FOREST], self.game), "Ranch")
+        self.assertEqual(scored.call_args.args[1], self.game.players)
+        with patch.object(bot, "_tuv_after_buy", side_effect=_by_name(tuv)) as scored, patch.object(
+            bot, "_var_after_buy", return_value=1.0
+        ):
+            bot.chooseCard([_WHEAT, _RANCH, _FOREST])
+        self.assertEqual(scored.call_args.args[1], [bot])
+
+    def test_impatient_choose_card_breaks_eruv_ties_on_variance_then_order(self):
+        bot = ImpatientBot(name="Impatient")
+        tuv = {"Wheat Field": 5.0, "Ranch": 5.0, "Forest": 9.0}
+        var = {"Wheat Field": 2.0, "Ranch": 1.0, "Forest": 0.0}
+        with patch.object(bot, "_tuv_after_buy", side_effect=_by_name(tuv)), patch.object(
+            bot, "_var_after_buy", side_effect=_by_name(var)
+        ), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_WHEAT, _RANCH, _FOREST]), "Ranch")
+        with patch.object(bot, "_tuv_after_buy", return_value=5.0), patch.object(
+            bot, "_var_after_buy", return_value=1.0
+        ), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_RANCH, _WHEAT, _FOREST]), "Ranch", "a full tie keeps the first option")
+
+    def test_impatient_choose_card_with_no_finite_eruv_takes_lowest_variance(self):
+        bot = ImpatientBot(name="Impatient")
+        var = {"Wheat Field": 2.0, "Ranch": 1.0, "Forest": 3.0}
+        with patch.object(bot, "_tuv_after_buy", return_value=float("inf")), patch.object(
+            bot, "_var_after_buy", side_effect=_by_name(var)
+        ), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_WHEAT, _RANCH, _FOREST]), "Ranch")
+
+    def _impatient_action(self, bank: int, tuv: dict):
+        bot = ImpatientBot(name="Impatient")
+        bot.bank = bank
+        with patch.object(bot, "_tuv_with", return_value=10.0), patch.object(
+            bot, "_tuv_after_buy", side_effect=_by_name(tuv)
+        ) as scored:
+            action = bot.chooseAction(TableDeck())
+        return action, [c.args[0].name for c in scored.call_args_list]
+
+    def test_impatient_choose_action(self):
+        affordable = TableDeck().names(maxcost=3)
+        only_ranch_helps = {**{name: 10.0 for name in affordable}, "Ranch": 9.0}
+        action, scored = self._impatient_action(3, only_ranch_helps)
+        self.assertEqual(action, "buy")
+        self.assertEqual(scored, affordable[: affordable.index("Ranch") + 1], "each name scores its own card")
+        self.assertEqual(self._impatient_action(3, {name: 10.0 for name in affordable})[0], "pass")
+        self.assertEqual(self._impatient_action(4, {name: 10.0 for name in affordable})[0], "buy", "Train Station")
+        self.assertEqual(self._impatient_action(0, {}), ("pass", []))
+
+    def test_impatient_swap_gives_least_needed_and_takes_most_helpful(self):
+        bot = ImpatientBot(name="Impatient")
+        remove = {"Wheat Field": 9.0, "Ranch": 7.0, "Mine": 8.0}
+        add = {"Bakery": 6.0, "Forest": 4.0, "Cafe": 5.0}
+        with patch.object(bot, "_tuv_after_remove", side_effect=_by_name(remove)) as gave, patch.object(
+            bot, "_tuv_after_add", side_effect=_by_name(add)
+        ) as took:
+            swap = bot.chooseBusinessCenterSwap(
+                self.game.players[1], [_WHEAT, _RANCH, _MINE], [_BAKERY, _FOREST, _CAFE]
+            )
+        self.assertEqual(swap, (_RANCH, _FOREST))
+        self.assertEqual({c.args[1][0] for c in gave.call_args_list + took.call_args_list}, {bot})
+
+    # ── MarathonBot: maximise P(win in N), tie-break on lower variance ───────────
+
+    def test_marathon_choose_card_takes_highest_p_win(self):
+        bot = MarathonBot(name="Marathon")
+        pwn = {"Wheat Field": 0.1, "Ranch": 0.6, "Forest": 0.3}
+        with patch.object(bot, "_target_n", return_value=3), patch.object(
+            bot, "_pwn_after_buy", side_effect=_by_name(pwn)
+        ) as scored, patch("bots._card_variance", return_value=1.0), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_WHEAT, _RANCH, _FOREST], self.game), "Ranch")
+        self.assertEqual(scored.call_args.args[1:], (self.game.players, 3))
+
+    def test_marathon_choose_card_breaks_ties_on_variance_then_order(self):
+        bot = MarathonBot(name="Marathon")
+        pwn = {"Wheat Field": 0.5, "Ranch": 0.5, "Forest": 0.1}
+        var = {"Wheat Field": 2.0, "Ranch": 1.0, "Forest": 0.0}
+        with patch.object(bot, "_target_n", return_value=3), patch.object(
+            bot, "_pwn_after_buy", side_effect=_by_name(pwn)
+        ), patch("bots._card_variance", side_effect=lambda me, card, players: var[card.name]), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_WHEAT, _RANCH, _FOREST]), "Ranch")
+        with patch.object(bot, "_target_n", return_value=3), patch.object(
+            bot, "_pwn_after_buy", return_value=0.5
+        ), patch("bots._card_variance", return_value=1.0), _no_random_fallback():
+            self.assertEqual(bot.chooseCard([_RANCH, _WHEAT, _FOREST]), "Ranch", "a full tie keeps the first option")
+
+    def _marathon_action(self, bank: int, pwn: dict):
+        bot = MarathonBot(name="Marathon")
+        bot.bank = bank
+        with patch.object(bot, "_target_n", return_value=3), patch(
+            "bots._prob_win_in_n_rounds", return_value=0.5
+        ), patch.object(bot, "_pwn_after_buy", side_effect=_by_name(pwn)) as scored:
+            action = bot.chooseAction(TableDeck())
+        return action, [c.args[0].name for c in scored.call_args_list]
+
+    def test_marathon_choose_action(self):
+        affordable = TableDeck().names(maxcost=3)
+        only_ranch_helps = {**{name: 0.5 for name in affordable}, "Ranch": 0.6}
+        action, scored = self._marathon_action(3, only_ranch_helps)
+        self.assertEqual(action, "buy")
+        self.assertEqual(scored, affordable[: affordable.index("Ranch") + 1], "each name scores its own card")
+        self.assertEqual(self._marathon_action(3, {name: 0.5 for name in affordable})[0], "pass")
+        self.assertEqual(self._marathon_action(4, {name: 0.5 for name in affordable})[0], "buy", "Train Station")
+        self.assertEqual(self._marathon_action(0, {}), ("pass", []))
+
+    def test_marathon_swap_gives_least_needed_and_takes_most_helpful(self):
+        bot = MarathonBot(name="Marathon")
+        remove = {"Wheat Field": 0.1, "Ranch": 0.4, "Mine": 0.2}  # P(win) after giving each away
+        add = {"Bakery": 0.3, "Forest": 0.5, "Cafe": 0.6}
+        with patch.object(bot, "_target_n", return_value=3), patch.object(
+            bot, "_pwn_after_remove", side_effect=_by_name(remove)
+        ) as gave, patch.object(bot, "_pwn_after_add", side_effect=_by_name(add)) as took:
+            swap = bot.chooseBusinessCenterSwap(
+                self.game.players[1], [_WHEAT, _RANCH, _MINE], [_BAKERY, _FOREST, _CAFE]
+            )
+        self.assertEqual(swap, (_RANCH, _CAFE))
+        self.assertEqual({c.args[1:] == ([bot], 3) for c in gave.call_args_list + took.call_args_list}, {True})
+
+    def test_marathon_target_tie_goes_to_the_richest(self):
+        bot = MarathonBot(name="Marathon")
+        poor, rich = Bot(name="Poor"), Bot(name="Rich")
+        poor.bank, rich.bank = 3, 9
+        bot.isrollingdice = True
+        with patch("bots._eruv_for", return_value=6.0):
+            self.assertIs(bot.chooseTarget([bot, poor, rich]), rich)
+
+    # ── CoverageBot: (coverage gain, EV gain); dice by coverage ─────────────────
+
+    def test_coverage_choose_card_ranks_by_coverage_then_ev(self):
+        bot = CoverageBot(name="Coverage")
+        coverage = {"Wheat Field": 1, "Ranch": 2, "Forest": 2}
+        ev = {"Wheat Field": 9.0, "Ranch": 0.9, "Forest": 0.5}
+        options: list[Card] = [_WHEAT, _RANCH, _FOREST]
+        with patch("bots.delta_coverage", side_effect=_by_name(coverage)), patch(
+            "bots.delta_ev", side_effect=lambda card, me, players, market_cards: ev[card.name]
+        ) as scored:
+            self.assertEqual(bot.chooseCard(options, self.game), "Ranch")
+        self.assertEqual(scored.call_args.args[2], self.game.players)
+        self.assertIs(scored.call_args.kwargs["market_cards"], options)
+
+    def test_coverage_choose_dice(self):
+        bot = CoverageBot(name="Coverage")
+        for has_station, one, two, dice in [(False, 1, 5, 1), (True, 1, 5, 2), (True, 3, 3, 1), (True, 5, 1, 1)]:
+            with self.subTest(train_station=has_station, one_die=one, two_dice=two):
+                bot.hasTrainStation = has_station
+                coverage = {1: one, 2: two}
+                with patch("bots._own_turn_coverage", side_effect=lambda me, n, coverage=coverage: coverage[n]):
+                    self.assertEqual(bot.chooseDice(), dice)
+
+    # ── Rule-based choosers ──────────────────────────────────────────────────────
+
+    def test_fromage_all_at_cap_picks_among_every_option(self):
+        bot = FromageBot(name="Fromage")
+        for _ in range(7):
+            bot.deck.append(Blue("Ranch", 2, 1, 1, [2]))
+        for _ in range(2):
+            bot.deck.append(Blue("Wheat Field", 1, 1, 1, [1]))  # 3 with the starting one: at its cap
+        with patch("bots.random.choice", side_effect=lambda seq: list(seq)) as pick:
+            self.assertEqual(bot.chooseCard([_RANCH, _WHEAT]), ["Ranch", "Wheat Field"])
+        pick.assert_called_once()
+
+    def test_bot_swap_gives_lowest_rolls_plus_cost(self):
+        """Bot gives the card with the lowest sum(hitsOn) + cost — not the lowest by sort order — and takes its pick."""
+        bot = ThoughtfulBot(name="Thoughtful")
+        cheap_late = Blue("Cheap Late", 1, 0, 1, [3])  # 3 + 0 = 3, sorts after Pricey Early
+        pricey_early = Blue("Pricey Early", 1, 5, 1, [2])  # 2 + 5 = 7
+        swap = bot.chooseBusinessCenterSwap(self.game.players[1], [pricey_early, cheap_late], [_WHEAT, _FOREST])
+        self.assertEqual(swap, (cheap_late, _FOREST), "ThoughtfulBot prefers Forest over Wheat Field")
+        late_roller = Blue("Late Roller", 1, 1, 1, [10])  # 10 + 1 = 11: cheaper, but its rolls count too
+        early_roller = Blue("Early Roller", 1, 3, 1, [2])  # 2 + 3 = 5
+        swap = bot.chooseBusinessCenterSwap(self.game.players[1], [late_roller, early_roller], [_WHEAT])
+        self.assertEqual(swap, (early_roller, _WHEAT))
 
 
 if __name__ == "__main__":
