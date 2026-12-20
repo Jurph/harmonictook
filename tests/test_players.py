@@ -165,30 +165,18 @@ class TestSetPlayers(unittest.TestCase):
         self.assertIsInstance(result[0], Human)
         self.assertIsInstance(result[1], ThoughtfulBot)
 
-    @patch('builtins.print')
-    def testSetPlayersTooFew(self, mock_print):
-        """Verify setPlayers(bots=1) pads to 2 and prints a warning."""
-        result = setPlayers(bots=1)
-        self.assertEqual(len(result), 2)
-        self.assertTrue(any('at least 2' in str(c) for c in mock_print.call_args_list))
+    def testSetPlayersRejectsTablesOutsideTwoToFour(self):
+        """setPlayers() raises instead of quietly padding or trimming the table."""
+        for kwargs in (dict(bots=1), dict(humans=3, bots=2, prompter=PlainTextDisplay()),
+                       dict(players=1), dict(players=5)):
+            with self.subTest(**{k: v for k, v in kwargs.items() if k != "prompter"}):
+                with self.assertRaises(ValueError):
+                    setPlayers(**kwargs)
 
-    @patch('builtins.print')
-    def testSetPlayersTooMany(self, mock_print):
-        """Verify setPlayers(humans=3, bots=2) trims to 4 and prints a warning."""
-        result = setPlayers(humans=3, bots=2, prompter=PlainTextDisplay())
-        self.assertEqual(len(result), 4)
-        self.assertTrue(any('Maximum 4' in str(c) for c in mock_print.call_args_list))
-
-    def testSetPlayersIntClampLow(self):
-        """Verify setPlayers(1) clamps up to 2 and returns 2 Bots."""
-        result = setPlayers(1)
-        self.assertEqual(len(result), 2)
-        self.assertIsInstance(result[0], Bot)
-
-    def testSetPlayersIntClampHigh(self):
-        """Verify setPlayers(5) clamps down to 4 and returns 4 Bots."""
-        result = setPlayers(5)
-        self.assertEqual(len(result), 4)
+    def testSetPlayersIntBounds(self):
+        """setPlayers(2) and setPlayers(4) build tables of exactly that size."""
+        self.assertEqual(len(setPlayers(2)), 2)
+        self.assertEqual(len(setPlayers(4)), 4)
 
     def testSetPlayersUnexpectedType(self):
         """Verify setPlayers(3.14) raises ValueError for an unexpected argument type."""

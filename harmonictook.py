@@ -738,6 +738,7 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
     """Build and return the player list from explicit counts, an integer, or interactive prompts.
 
     prompter is handed to every Human created; it is required whenever a Human is.
+    Raises ValueError for a table outside 2-4 players rather than adjusting it.
     """
     # Lazy import — bots.py imports harmonictook (for Bot, Player, etc.) and strategy
     # (for EV functions), so importing at module level would create a circular dependency.
@@ -749,12 +750,8 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
     playerlist = []
     if bots > 0 or humans > 0:
         total = bots + humans
-        if total < 2:
-            print("Need at least 2 players. Adding a bot.")
-            bots += 2 - total
-        elif total > 4:
-            print("Maximum 4 players. Trimming bots.")
-            bots = max(0, 4 - humans)
+        if not 2 <= total <= 4:
+            raise ValueError(f"Need 2-4 players; got {total} ({humans} human, {bots} bot)")
         for i in range(humans):
             playerlist.append(Human(name=f"Player{i + 1}", prompter=prompter))
         for i in range(bots):
@@ -794,10 +791,8 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
                 break
         return playerlist
     elif isinstance(players, int):
-        if players < 2:
-            players = 2
-        elif players > 4:
-            players = 4
+        if not 2 <= players <= 4:
+            raise ValueError(f"Need 2-4 players; got {players}")
     else:
         raise ValueError(f"Unexpected type for `players` in call to setPlayers(): {type(players)}")
 
@@ -1221,6 +1216,11 @@ def main():
     parser.add_argument('--seed', type=int, default=None, metavar='N',
                         help='random seed for reproducible dice and bot choices')
     args = parser.parse_args()
+    if args.bots < 0 or args.humans < 0:
+        parser.error("--bots and --humans can't be negative")
+    if (args.bots or args.humans) and not 2 <= args.bots + args.humans <= 4:
+        parser.error(f"need 2-4 players; got {args.bots + args.humans} "
+                     f"({args.humans} human, {args.bots} bot)")
 
     if args.seed is not None:
         random.seed(args.seed)

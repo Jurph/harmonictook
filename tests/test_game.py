@@ -121,6 +121,18 @@ class TestMain(unittest.TestCase):
         mock_game.run.assert_called_once()
 
 
+    def testMainRejectsTablesOutsideTwoToFour(self):
+        """Bad --bots/--humans combinations exit with a usage error before any Game is built."""
+        import harmonictook
+        for argv in (['--bots', '1'], ['--humans', '3', '--bots', '2'], ['--bots', '-1', '--humans', '2']):
+            with self.subTest(argv=argv), patch('harmonictook.Game') as mock_game_cls, \
+                    patch('sys.argv', ['harmonictook.py', *argv]), patch('sys.stderr'):
+                with self.assertRaises(SystemExit) as caught:
+                    harmonictook.main()
+                self.assertEqual(caught.exception.code, 2)
+                mock_game_cls.assert_not_called()
+
+
 class TestGameHistory(unittest.TestCase):
     """Tests for Game.history (list[GameState]) and the PlayerSnapshot/GameState dataclasses."""
 
