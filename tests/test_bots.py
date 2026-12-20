@@ -26,6 +26,7 @@ from harmonictook import (
     Green,
     Red,
     Stadium,
+    TableDeck,
     TVStation,
     UpgradeCard,
 )
@@ -471,6 +472,66 @@ class TestThoughtfulBotPriorityBugs(unittest.TestCase):
         self.assertEqual(
             choice, "Cheese Factory", "Once the engine exists (Ranches in deck), Cheese Factory priority is correct"
         )
+
+
+def _one_of_every_card() -> list:
+    """One of each market card plus the four landmarks."""
+    by_name = {c.name: c for c in TableDeck().deck}
+    return list(by_name.values()) + [UpgradeCard(name) for name in UpgradeCard.orangeCards]
+
+
+_LANDMARKS = ["Radio Tower", "Amusement Park", "Shopping Mall", "Train Station"]
+_EARLY = [
+    "TV Station",
+    "Business Center",
+    "Stadium",
+    "Forest",
+    "Convenience Store",
+    "Ranch",
+    "Wheat Field",
+    "Cafe",
+    "Bakery",
+]
+_LATE = ["Mine", "Furniture Factory", "Cheese Factory", "Family Restaurant", "Apple Orchard", "Farmer's Market"]
+
+
+class TestBotPreferenceLists(unittest.TestCase):
+    """Bots that buy from a fixed list must name real cards, in the documented order.
+
+    A misspelled name in a preference list never matches, so the bot silently skips it.
+    """
+
+    def _purchase_order(self, bot, picks: int) -> list:
+        options = _one_of_every_card()
+        order = []
+        for _ in range(picks):
+            name = bot.chooseCard(options)
+            order.append(name)
+            options = [c for c in options if c.name != name]
+        return order
+
+    def test_thoughtful_bot_order_without_train_station(self):
+        """Landmarks, then early cards in order; late cards only by random fallback once those run out."""
+        bot = ThoughtfulBot(name="Thoughtful")
+        order = self._purchase_order(bot, 19)
+        self.assertEqual(order[:13], _LANDMARKS + _EARLY)
+        self.assertCountEqual(order[13:], _LATE)
+
+    def test_thoughtful_bot_order_with_train_station_and_engines(self):
+        """With Train Station and every factory's category owned: landmarks, late cards, then early cards."""
+        bot = ThoughtfulBot(name="Thoughtful")
+        bot.hasTrainStation = True
+        for card in (Blue("Ranch", 2, 1, 1, [2]), Blue("Forest", 5, 3, 1, [5])):  # Wheat Field is a starting card
+            card.owner = bot
+            bot.deck.append(card)
+        self.assertEqual(self._purchase_order(bot, 19), _LANDMARKS + _LATE + _EARLY)
+
+    def test_preference_names_are_real_cards(self):
+        """Every card a bot ranks by name exists in the market or as a landmark."""
+        real = {c.name for c in _one_of_every_card()}
+        self.assertEqual(set(_LANDMARKS + _EARLY + _LATE), real)
+        self.assertLessEqual({name for name, _ in FromageBot.PRIORITY}, real)
+        self.assertLessEqual(set(ThoughtfulBot._FACTORY_PREREQS), real)
 
 
 class TestImpatientBot(unittest.TestCase):

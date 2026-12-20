@@ -3,8 +3,32 @@
 # tests/test_decks.py — Store, PlayerDeck, and TableDeck tests
 
 import unittest
+from collections import Counter
 
-from harmonictook import Game, TableDeck, UpgradeCard
+from harmonictook import Blue, BusinessCenter, Game, Green, Red, Stadium, TableDeck, TVStation, UpgradeCard
+
+# The market, card by card: rolls and payouts from docs/rules.md; costs are the published game's.
+# Categories (Green._category_names): 1 Grain, 2 Ranch, 3 Bakery, 4 Café, 5 Gear, 6 Factory, 7 Major,
+# 8 Fruit. A factory's "multiplies" is the category it pays per card of, as the rules table says
+# (Cheese × Ranch, Furniture × Gear, Farmer's Market × Grain).
+# name: (class, category, cost, payout, hitsOn, multiplies, copies)
+CATALOGUE = {
+    "Wheat Field": (Blue, 1, 1, 1, [1], None, 6),
+    "Ranch": (Blue, 2, 1, 1, [2], None, 6),
+    "Bakery": (Green, 3, 1, 1, [2, 3], None, 6),
+    "Cafe": (Red, 4, 2, 1, [3], None, 6),
+    "Convenience Store": (Green, 3, 2, 3, [4], None, 6),
+    "Forest": (Blue, 5, 3, 1, [5], None, 6),
+    "Cheese Factory": (Green, 6, 5, 3, [7], 2, 6),
+    "Furniture Factory": (Green, 6, 3, 3, [8], 5, 6),
+    "Mine": (Blue, 5, 6, 5, [9], None, 6),
+    "Family Restaurant": (Red, 4, 3, 2, [9, 10], None, 6),
+    "Apple Orchard": (Blue, 1, 3, 3, [10], None, 6),
+    "Farmer's Market": (Green, 8, 2, 2, [11, 12], 1, 6),
+    "Stadium": (Stadium, 7, 6, 2, [6], None, 1),
+    "TV Station": (TVStation, 7, 7, 5, [6], None, 1),
+    "Business Center": (BusinessCenter, 7, 8, 0, [6], None, 1),
+}
 
 
 class TestStoreOperations(unittest.TestCase):
@@ -20,15 +44,25 @@ class TestStoreOperations(unittest.TestCase):
         self.assertIn("Bakery", names)
         self.assertEqual(len(names), 2)
 
-    def testTableDeckContents(self):
-        """Verify TableDeck is stocked with six copies of Wheat Field and one Stadium."""
-        table = TableDeck()
-        freq = table.freq()
-        counts_by_name = {}
-        for card, count in freq.items():
-            counts_by_name[card.name] = counts_by_name.get(card.name, 0) + count
-        self.assertEqual(counts_by_name.get("Wheat Field", 0), 6)
-        self.assertEqual(counts_by_name.get("Stadium", 0), 1)
+    def testTableDeckMatchesTheRulebook(self):
+        """Every market card has its rulebook class, category, cost, payout, rolls, multiplier and copy count."""
+        deck = TableDeck().deck
+        self.assertEqual(Counter(c.name for c in deck), {name: row[-1] for name, row in CATALOGUE.items()})
+        for card in deck:
+            with self.subTest(card=card.name):
+                cls, category, cost, payout, hits_on, multiplies, _ = CATALOGUE[card.name]
+                self.assertIs(type(card), cls)
+                self.assertEqual(
+                    (card.category, card.cost, card.payout, card.hitsOn, card.multiplies, card.owner),
+                    (category, cost, payout, hits_on, multiplies, None),
+                )
+        self.assertEqual(len({id(c) for c in deck}), len(deck), "each copy must be its own card object")
+
+    def testLandmarkCostsMatchTheRulebook(self):
+        """Landmark costs from docs/rules.md."""
+        for name, cost in {"Train Station": 4, "Shopping Mall": 10, "Amusement Park": 16, "Radio Tower": 22}.items():
+            with self.subTest(landmark=name):
+                self.assertEqual(UpgradeCard(name).cost, cost)
 
     def testStoreNamesFiltering(self):
         """Verify names() respects the maxcost filter."""
