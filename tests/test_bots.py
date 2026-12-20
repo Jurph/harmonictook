@@ -92,7 +92,7 @@ class TestBots(unittest.TestCase):
         testbot.isrollingdice = True
         otherbot.isrollingdice = False
         bank_before = testbot.bank
-        with patch.object(testbot, 'chooseCard', return_value='Forest') as mock_cc:
+        with patch.object(testbot, "chooseCard", return_value="Forest") as mock_cc:
             for card in testbot.deck.deck:
                 if isinstance(card, BusinessCenter):
                     card.trigger(self.game.players)
@@ -130,10 +130,10 @@ class TestBots(unittest.TestCase):
     def testThoughtfulBotPriority(self):
         """Verify ThoughtfulBot picks an upgrade over a lower-priority card when both are available."""
         thoughtful = ThoughtfulBot(name="Thoughtful")
-        wheat  = Blue("Wheat Field", 1, 1, 1, [1])
-        radio  = UpgradeCard("Radio Tower")
-        mine   = Blue("Mine", 5, 6, 5, [9])
-        cafe   = Red("Cafe", 4, 2, 1, [3])
+        wheat = Blue("Wheat Field", 1, 1, 1, [1])
+        radio = UpgradeCard("Radio Tower")
+        mine = Blue("Mine", 5, 6, 5, [9])
+        cafe = Red("Cafe", 4, 2, 1, [3])
         choice = thoughtful.chooseCard([wheat, radio, mine, cafe])
         self.assertEqual(choice, "Radio Tower")
 
@@ -169,7 +169,7 @@ class TestBots(unittest.TestCase):
         """Verify Bot.chooseAction() returns 'pass' when no cards are affordable."""
         testbot = self.testbot
         testbot.deduct(testbot.bank)  # drain to zero
-        self.assertEqual(testbot.chooseAction(self.game.market), 'pass')
+        self.assertEqual(testbot.chooseAction(self.game.market), "pass")
 
     def testBotChooseCardEmpty(self):
         """Verify Bot.chooseCard() returns None and doesn't crash on an empty options list."""
@@ -191,19 +191,19 @@ class TestBots(unittest.TestCase):
         ranch.owner = thoughtful
         thoughtful.deck.append(ranch)
         bakery = Green("Bakery", 3, 1, 1, [2, 3])
-        mine   = Blue("Mine", 5, 6, 5, [9])
+        mine = Blue("Mine", 5, 6, 5, [9])
         # Mine is a latecard; Bakery is an earlycard — latecard should win
         self.assertEqual(thoughtful.chooseCard([bakery, mine]), "Mine")
 
     def testThoughtfulBotRandomFallback(self):
         """Verify ThoughtfulBot falls back to random.choice(names) when no option matches any priority list."""
         thoughtful = ThoughtfulBot(name="Thoughtful")
-        curiosity  = Blue("Curiosity Shop", 1, 1, 1, [4])
+        curiosity = Blue("Curiosity Shop", 1, 1, 1, [4])
         duck_ranch = Blue("Duck Ranch", 2, 1, 1, [5])
         # ThoughtfulBot calls random.choice on a list of name strings (in bots.py).
-        with patch('bots.random.choice', return_value='Duck Ranch'):
+        with patch("bots.random.choice", return_value="Duck Ranch"):
             result = thoughtful.chooseCard([curiosity, duck_ranch])
-        self.assertEqual(result, 'Duck Ranch')
+        self.assertEqual(result, "Duck Ranch")
 
 
 class TestMutateRestoreHelpers(unittest.TestCase):
@@ -249,8 +249,7 @@ class TestMutateRestoreHelpers(unittest.TestCase):
         card.owner = self.bot
         seen = []
         _with_card_appended(self.bot, card, lambda: seen.append(len(self.bot.deck.deck)))
-        self.assertEqual(seen[0], len(self.bot.deck.deck) + 1,
-            "Card must be in deck inside fn()")
+        self.assertEqual(seen[0], len(self.bot.deck.deck) + 1, "Card must be in deck inside fn()")
         self.assertNotIn(card, self.bot.deck.deck, "Card must be removed after fn()")
 
     def test_with_card_removed_removes_and_restores(self):
@@ -259,8 +258,7 @@ class TestMutateRestoreHelpers(unittest.TestCase):
         self.bot.deck.deck.append(card)
         seen_len = []
         _with_card_removed(self.bot, card, lambda: seen_len.append(len(self.bot.deck.deck)))
-        self.assertEqual(seen_len[0], len(self.bot.deck.deck) - 1,
-            "Card must be absent inside fn()")
+        self.assertEqual(seen_len[0], len(self.bot.deck.deck) - 1, "Card must be absent inside fn()")
         self.assertIn(card, self.bot.deck.deck, "Card must be restored after fn()")
 
     def test_with_card_removed_unknown_card_calls_fn_unchanged(self):
@@ -278,10 +276,10 @@ class TestMutateRestoreHelpers(unittest.TestCase):
         deck_len_before = len(self.bot.deck.deck)
         result = _card_variance(self.bot, upgrade, self.game.players)
         self.assertIsInstance(result, float)
-        self.assertEqual(len(self.bot.deck.deck), deck_len_before,
-            "UpgradeCard must NOT be appended to deck during _card_variance")
-        self.assertFalse(self.bot.hasTrainStation,
-            "Flag must be restored after _card_variance")
+        self.assertEqual(
+            len(self.bot.deck.deck), deck_len_before, "UpgradeCard must NOT be appended to deck during _card_variance"
+        )
+        self.assertFalse(self.bot.hasTrainStation, "Flag must be restored after _card_variance")
 
     def test_card_variance_income_card_uses_append(self):
         """_card_variance with income card temporarily appends and then restores."""
@@ -304,7 +302,7 @@ class TestKinematicNEdgeCases(unittest.TestCase):
     def test_opponent_with_zero_deficit_contributes_n_1(self):
         """An opponent whose bank >= landmark_cost_remaining is 1 round from winning."""
         rich = self.game.players[1]
-        rich.deposit(200)   # bank >> all landmark costs
+        rich.deposit(200)  # bank >> all landmark costs
         players = self.game.players
         opponents = [rich]
         n = _kinematic_n(opponents, players, a=0.45, eruv_offset=0)
@@ -325,8 +323,8 @@ class TestKinematicNEdgeCases(unittest.TestCase):
         opp = self.game.players[1]
         opp.deposit(10)
         players = self.game.players
-        n_kinematic  = _kinematic_n([opp], players, a=0.45,  eruv_offset=0)
-        n_linear     = _kinematic_n([opp], players, a=1e-15, eruv_offset=0)
+        n_kinematic = _kinematic_n([opp], players, a=0.45, eruv_offset=0)
+        n_linear = _kinematic_n([opp], players, a=1e-15, eruv_offset=0)
         # Both should be positive; the linear fallback must not crash
         self.assertGreaterEqual(n_linear, 1)
         self.assertGreaterEqual(n_kinematic, 1)
@@ -361,8 +359,7 @@ class TestOwnTurnIncomeCorrectness(unittest.TestCase):
         stadium.owner = self.bot
         self.bot.deck.append(stadium)
         income = _own_turn_income(self.bot, self.game.players, 6)
-        self.assertEqual(income, 4,
-            "Stadium with 3 players should earn 2 × 2 opponents = 4")
+        self.assertEqual(income, 4, "Stadium with 3 players should earn 2 × 2 opponents = 4")
 
     def test_impatient_bot_does_not_reroll_stadium_roll(self):
         """ImpatientBot should not reroll roll 6 when Stadium fires."""
@@ -372,8 +369,9 @@ class TestOwnTurnIncomeCorrectness(unittest.TestCase):
         stadium = Stadium()
         stadium.owner = bot
         bot.deck.append(stadium)
-        self.assertFalse(bot.chooseReroll(6, self.game.players),
-            "ImpatientBot must not reroll roll 6 when Stadium fires")
+        self.assertFalse(
+            bot.chooseReroll(6, self.game.players), "ImpatientBot must not reroll roll 6 when Stadium fires"
+        )
 
     def test_marathon_bot_does_not_reroll_stadium_roll(self):
         """MarathonBot should not reroll roll 6 when Stadium fires."""
@@ -383,8 +381,9 @@ class TestOwnTurnIncomeCorrectness(unittest.TestCase):
         stadium = Stadium()
         stadium.owner = bot
         bot.deck.append(stadium)
-        self.assertFalse(bot.chooseReroll(6, self.game.players),
-            "MarathonBot must not reroll roll 6 when Stadium fires")
+        self.assertFalse(
+            bot.chooseReroll(6, self.game.players), "MarathonBot must not reroll roll 6 when Stadium fires"
+        )
 
     def test_factory_multiplier_applied(self):
         """Cheese Factory with 4 Ranches earns 3 × 4 = 12 on roll 7."""
@@ -397,8 +396,7 @@ class TestOwnTurnIncomeCorrectness(unittest.TestCase):
         cheese.owner = self.bot
         self.bot.deck.append(cheese)
         income = _own_turn_income(self.bot, self.game.players, 7)
-        self.assertEqual(income, 12,
-            "Cheese Factory with 4 Ranches should earn 3 × 4 = 12")
+        self.assertEqual(income, 12, "Cheese Factory with 4 Ranches should earn 3 × 4 = 12")
 
     def test_shopping_mall_bonus_applied(self):
         """Convenience Store with Shopping Mall earns 3 + 1 = 4 on roll 4."""
@@ -408,8 +406,7 @@ class TestOwnTurnIncomeCorrectness(unittest.TestCase):
         cs.owner = self.bot
         self.bot.deck.append(cs)
         income = _own_turn_income(self.bot, self.game.players, 4)
-        self.assertEqual(income, 4,
-            "Convenience Store with Shopping Mall should earn 3 + 1 = 4")
+        self.assertEqual(income, 4, "Convenience Store with Shopping Mall should earn 3 + 1 = 4")
 
 
 class TestThoughtfulBotPriorityBugs(unittest.TestCase):
@@ -429,12 +426,15 @@ class TestThoughtfulBotPriorityBugs(unittest.TestCase):
         """
         bot = ThoughtfulBot(name="Thoughtful")
         bot.hasTrainStation = True
-        ranch   = Blue("Ranch", 2, 1, 1, [2])
+        ranch = Blue("Ranch", 2, 1, 1, [2])
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
         choice = bot.chooseCard([ranch, factory])
-        self.assertEqual(choice, "Ranch",
+        self.assertEqual(
+            choice,
+            "Ranch",
             "ThoughtfulBot should buy Ranch before Cheese Factory when it has no Ranches — "
-            "currently buys Cheese Factory first because latecards precede earlycards (bug)")
+            "currently buys Cheese Factory first because latecards precede earlycards (bug)",
+        )
 
     def test_furniture_factory_preferred_over_forest_with_no_forests(self):
         """ThoughtfulBot with Train Station buys Furniture Factory before Forest (same bug).
@@ -444,12 +444,15 @@ class TestThoughtfulBotPriorityBugs(unittest.TestCase):
         """
         bot = ThoughtfulBot(name="Thoughtful")
         bot.hasTrainStation = True
-        forest  = Blue("Forest", 5, 3, 1, [5])
+        forest = Blue("Forest", 5, 3, 1, [5])
         factory = Green("Furniture Factory", 6, 3, 3, [8], 5)
         choice = bot.chooseCard([forest, factory])
-        self.assertEqual(choice, "Forest",
+        self.assertEqual(
+            choice,
+            "Forest",
             "ThoughtfulBot should buy Forest before Furniture Factory when it has no Gear cards — "
-            "currently picks Furniture Factory first (bug)")
+            "currently picks Furniture Factory first (bug)",
+        )
 
     def test_latecard_correctly_preferred_when_engine_exists(self):
         """Cheese Factory SHOULD be preferred when the bot already has Ranches.
@@ -462,11 +465,12 @@ class TestThoughtfulBotPriorityBugs(unittest.TestCase):
             r = Blue("Ranch", 2, 1, 1, [2])
             r.owner = bot
             bot.deck.append(r)
-        ranch   = Blue("Ranch", 2, 1, 1, [2])
+        ranch = Blue("Ranch", 2, 1, 1, [2])
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
         choice = bot.chooseCard([ranch, factory])
-        self.assertEqual(choice, "Cheese Factory",
-            "Once the engine exists (Ranches in deck), Cheese Factory priority is correct")
+        self.assertEqual(
+            choice, "Cheese Factory", "Once the engine exists (Ranches in deck), Cheese Factory priority is correct"
+        )
 
 
 class TestImpatientBot(unittest.TestCase):
@@ -521,8 +525,7 @@ class TestImpatientBot(unittest.TestCase):
         """
         self.bot.bank = 100
         result = self.bot.chooseAction(self.game.market)
-        self.assertEqual(result, "buy",
-            "ImpatientBot must return 'buy' when a landmark is affordable")
+        self.assertEqual(result, "buy", "ImpatientBot must return 'buy' when a landmark is affordable")
 
     def test_chooseaction_passes_when_no_improvement_and_no_landmark(self):
         """chooseAction returns 'pass' when bot has 0 coins and no landmarks are affordable."""
@@ -555,13 +558,10 @@ class TestImpatientBot(unittest.TestCase):
         self.bot.deck.append(expensive)
         their_card = Blue("Ranch", 2, 1, 1, [2])
         their_card.owner = self.opponent
-        result = self.bot.chooseBusinessCenterSwap(
-            self.opponent, [cheap, expensive], [their_card]
-        )
+        result = self.bot.chooseBusinessCenterSwap(self.opponent, [cheap, expensive], [their_card])
         assert result is not None
         give, take = result
-        self.assertIs(give, cheap,
-            "ImpatientBot should give away the least-valuable card (Wheat Field), not Mine")
+        self.assertIs(give, cheap, "ImpatientBot should give away the least-valuable card (Wheat Field), not Mine")
 
 
 class TestFromageBot(unittest.TestCase):
@@ -575,11 +575,10 @@ class TestFromageBot(unittest.TestCase):
     def test_buys_ranch_before_cheese_factory_from_scratch(self):
         """FromageBot builds Ranch (cap=3) before Cheese Factory — stage ordering."""
         bot = FromageBot(name="Fromage")
-        ranch   = Blue("Ranch", 2, 1, 1, [2])
+        ranch = Blue("Ranch", 2, 1, 1, [2])
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
         choice = bot.chooseCard([ranch, factory])
-        self.assertEqual(choice, "Ranch",
-            "FromageBot should buy Ranch before Cheese Factory when under the Ranch cap")
+        self.assertEqual(choice, "Ranch", "FromageBot should buy Ranch before Cheese Factory when under the Ranch cap")
 
     def test_buys_cheese_factory_after_three_ranches(self):
         """After buying 3 Ranches, the next PRIORITY entry is Cheese Factory."""
@@ -588,17 +587,18 @@ class TestFromageBot(unittest.TestCase):
             r = Blue("Ranch", 2, 1, 1, [2])
             r.owner = bot
             bot.deck.append(r)
-        ranch   = Blue("Ranch", 2, 1, 1, [2])
+        ranch = Blue("Ranch", 2, 1, 1, [2])
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
         choice = bot.chooseCard([ranch, factory])
-        self.assertEqual(choice, "Cheese Factory",
-            "With 3 Ranches (cap met for stage 1), FromageBot should move to Cheese Factory")
+        self.assertEqual(
+            choice, "Cheese Factory", "With 3 Ranches (cap met for stage 1), FromageBot should move to Cheese Factory"
+        )
 
     def test_landmark_beats_any_establishment(self):
         """PRIORITY puts all four landmarks first; landmark must win over any establishment."""
         bot = FromageBot(name="Fromage")
-        ranch   = Blue("Ranch", 2, 1, 1, [2])
-        ts      = UpgradeCard("Train Station")
+        ranch = Blue("Ranch", 2, 1, 1, [2])
+        ts = UpgradeCard("Train Station")
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
         choice = bot.chooseCard([ranch, ts, factory])
         self.assertEqual(choice, "Train Station")
@@ -611,7 +611,7 @@ class TestFromageBot(unittest.TestCase):
             b.owner = bot
             bot.deck.append(b)
         bakery = Green("Bakery", 3, 1, 1, [2, 3])
-        cafe   = Red("Cafe", 4, 2, 1, [3])
+        cafe = Red("Cafe", 4, 2, 1, [3])
         options = [bakery, cafe]
         choice = bot.chooseCard(options)
         self.assertIn(choice, ["Bakery", "Cafe"])  # fallback, doesn't crash
@@ -717,15 +717,13 @@ class TestMarathonBot(unittest.TestCase):
         bot.deposit(21)
         bot.deck.deck.clear()
         # _target_n([bot]) with ERUV ≈ 1 returns N=1 → sprint mode
-        self.assertTrue(bot.chooseReroll(3),
-            "Sprint mode: income(roll 3)=0 < deficit=1 → should reroll")
+        self.assertTrue(bot.chooseReroll(3), "Sprint mode: income(roll 3)=0 < deficit=1 → should reroll")
 
     def test_chooseaction_buys_landmark_when_affordable(self):
         """chooseAction returns 'buy' if a landmark is affordable — always prioritised."""
         self.bot.bank = 100
         result = self.bot.chooseAction(self.game.market)
-        self.assertEqual(result, "buy",
-            "MarathonBot must buy when landmarks are affordable")
+        self.assertEqual(result, "buy", "MarathonBot must buy when landmarks are affordable")
 
     def test_chooseaction_passes_when_broke(self):
         """chooseAction returns 'pass' when the bot has no coins."""
@@ -769,13 +767,10 @@ class TestMarathonBot(unittest.TestCase):
         self.bot.deck.append(valuable)
         their_card = Blue("Ranch", 2, 1, 1, [2])
         their_card.owner = self.game.players[1]
-        result = self.bot.chooseBusinessCenterSwap(
-            self.game.players[1], [cheap, valuable], [their_card]
-        )
+        result = self.bot.chooseBusinessCenterSwap(self.game.players[1], [cheap, valuable], [their_card])
         assert result is not None
         give, _ = result
-        self.assertIs(give, cheap,
-            "MarathonBot should give away the card that hurts P(win) least when removed")
+        self.assertIs(give, cheap, "MarathonBot should give away the card that hurts P(win) least when removed")
 
 
 class TestKinematicBot(unittest.TestCase):
@@ -821,14 +816,15 @@ class TestKinematicBot(unittest.TestCase):
         for p in game.players:
             p.deposit(10)
         conservative = KinematicBot(name="C", a=0.45, eruv_offset=0)
-        aggressive   = KinematicBot(name="A", a=0.45, eruv_offset=3)
+        aggressive = KinematicBot(name="A", a=0.45, eruv_offset=3)
         conservative.deposit(10)
         aggressive.deposit(10)
         players = list(game.players) + [conservative]
         n_c = conservative._target_n(players)
         n_a = aggressive._target_n(players)
-        self.assertLessEqual(n_a, n_c,
-            "More aggressive offset (3) should produce smaller or equal N than conservative (0)")
+        self.assertLessEqual(
+            n_a, n_c, "More aggressive offset (3) should produce smaller or equal N than conservative (0)"
+        )
 
 
 class TestChooseDiceNoArg(unittest.TestCase):
@@ -864,7 +860,7 @@ class TestBCSwapEmptyLists(unittest.TestCase):
 
     def setUp(self):
         self.game = Game(players=2)
-        self.bot  = self.game.players[0]
+        self.bot = self.game.players[0]
         self.bot.deposit(10)
         their_card = Blue("Ranch", 2, 1, 1, [2])
         their_card.owner = self.game.players[1]
@@ -874,13 +870,11 @@ class TestBCSwapEmptyLists(unittest.TestCase):
         self.my_cards = [my_card]
 
     def test_bot_bc_swap_returns_none_when_my_side_empty(self):
-        result = self.bot.chooseBusinessCenterSwap(
-            self.game.players[1], [], self.their_cards)
+        result = self.bot.chooseBusinessCenterSwap(self.game.players[1], [], self.their_cards)
         self.assertIsNone(result)
 
     def test_bot_bc_swap_returns_none_when_their_side_empty(self):
-        result = self.bot.chooseBusinessCenterSwap(
-            self.game.players[1], self.my_cards, [])
+        result = self.bot.chooseBusinessCenterSwap(self.game.players[1], self.my_cards, [])
         self.assertIsNone(result)
 
     def test_impatient_bc_swap_returns_none_when_empty(self):
@@ -920,8 +914,7 @@ class TestOwnTurnIncomeTVStation(unittest.TestCase):
         tv.owner = bot
         bot.deck.append(tv)
         game.players[0] = bot
-        self.assertFalse(bot.chooseReroll(6, game.players),
-            "TVStation income on roll 6 should prevent a reroll")
+        self.assertFalse(bot.chooseReroll(6, game.players), "TVStation income on roll 6 should prevent a reroll")
 
 
 class TestImpatientBotChooseActionIncomePath(unittest.TestCase):
@@ -932,8 +925,8 @@ class TestImpatientBotChooseActionIncomePath(unittest.TestCase):
         game = Game(players=2)
         bot = ImpatientBot(name="I")
         bot.deck.deck.clear()
-        bot.bank = 1       # can afford 1-coin market cards
-        bot.deposit(0)     # keep bank at 1
+        bot.bank = 1  # can afford 1-coin market cards
+        bot.deposit(0)  # keep bank at 1
 
         # Clear all landmarks so deficit is 52 and ERUV is computable
         # With 0 income, ERUV = n_landmarks = 4; buying any income card improves it
@@ -984,8 +977,7 @@ class TestEVBotFallback(unittest.TestCase):
         wheat = Blue("Wheat Field", 1, 1, 1, [1])
         wheat.owner = self.bot
         result = self.bot.chooseCard([ranch, wheat])
-        self.assertIn(result, ["Ranch", "Wheat Field"],
-            "EVBot with Card objects must return one of the card names")
+        self.assertIn(result, ["Ranch", "Wheat Field"], "EVBot with Card objects must return one of the card names")
 
 
 class TestMarathonBotTarget(unittest.TestCase):
@@ -1005,7 +997,7 @@ class TestMarathonBotTarget(unittest.TestCase):
         bot.isrollingdice = True
 
         rich = game.players[1]
-        rich.deposit(500)   # enormous bank, but 0 landmarks → ERUV = 4 minimum
+        rich.deposit(500)  # enormous bank, but 0 landmarks → ERUV = 4 minimum
         rich.isrollingdice = False
 
         leader = game.players[2]
@@ -1020,9 +1012,12 @@ class TestMarathonBotTarget(unittest.TestCase):
 
         players = [bot, rich, leader]
         target = bot.chooseTarget(players)
-        self.assertIs(target, leader,
+        self.assertIs(
+            target,
+            leader,
             "MarathonBot should target the player closest to winning (lowest ERUV=1), "
-            "not the richest opponent (ERUV=4)")
+            "not the richest opponent (ERUV=4)",
+        )
 
 
 if __name__ == "__main__":

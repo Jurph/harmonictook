@@ -33,7 +33,7 @@ class _ScriptedSetup(TextInput):
 
     def __init__(self, picks, texts=(), confirms=()):
         self.picks, self.texts, self.confirms = list(picks), list(texts), list(confirms)
-        self.menus: list[list] = []          # options offered by each pick_one, in order
+        self.menus: list[list] = []  # options offered by each pick_one, in order
         self.confirm_calls: list[tuple] = []  # (prompt, default) of each confirm, in order
 
     def pick_one(self, options, prompt="Your selection: ", formatter=str):
@@ -95,7 +95,7 @@ class TestPlayerBasics(unittest.TestCase):
         for _ in range(100000):
             roll, isDoubles = self.testbot.dieroll()
             sum += roll
-        self.assertAlmostEqual(sum/100000, 7.0, 1)
+        self.assertAlmostEqual(sum / 100000, 7.0, 1)
 
 
 class TestPlayerBuying(unittest.TestCase):
@@ -156,16 +156,15 @@ class TestPlayerBuying(unittest.TestCase):
         testbot.buy("Radio Tower", self.game.market)
         self.assertEqual(len(testbot.checkRemainingUpgrades()), 0)
 
-
     def testDeterministicDiceRoll(self):
         """Verify dieroll() uses random.randint: non-equal rolls give sum/no-doubles, equal rolls give doubles."""
         testbot = self.testbot
         testbot.buy("Train Station", self.game.market)
-        with patch('harmonictook.random.randint', side_effect=[3, 4]):
+        with patch("harmonictook.random.randint", side_effect=[3, 4]):
             roll, isDoubles = testbot.dieroll()
         self.assertEqual(roll, 7)
         self.assertFalse(isDoubles)
-        with patch('harmonictook.random.randint', side_effect=[5, 5]):
+        with patch("harmonictook.random.randint", side_effect=[5, 5]):
             roll, isDoubles = testbot.dieroll()
         self.assertEqual(roll, 10)
         self.assertTrue(isDoubles)
@@ -237,8 +236,10 @@ class TestSetPlayers(unittest.TestCase):
 
     def testRosterBuildsEachSeatKind(self):
         """Each seat kind becomes a player of the matching difficulty, in seat order, keeping chosen names."""
-        players = setPlayers(roster=[Seat("human", "Alice"), Seat("hard"), Seat("medium", "Zed"), Seat("easy")],
-                             prompter=PlainTextDisplay())
+        players = setPlayers(
+            roster=[Seat("human", "Alice"), Seat("hard"), Seat("medium", "Zed"), Seat("easy")],
+            prompter=PlainTextDisplay(),
+        )
         self.assertIs(type(players[0]), Human)
         self.assertEqual(players[0].name, "Alice")
         self.assertIn(type(players[1]), (FromageBot, ImpatientBot))
@@ -249,8 +250,9 @@ class TestSetPlayers(unittest.TestCase):
     def testRosterBlankNamesBecomeAutomatic(self):
         """A blank human name becomes PlayerN (its seat number); a blank bot name lets the bot pick one."""
         players = setPlayers(roster=[Seat("surprise"), Seat("human")], prompter=PlainTextDisplay())
-        self.assertIn(type(players[0]), (ThoughtfulBot, MarathonBot, ImpatientBot, EVBot,
-                                         CoverageBot, FromageBot, KinematicBot))
+        self.assertIn(
+            type(players[0]), (ThoughtfulBot, MarathonBot, ImpatientBot, EVBot, CoverageBot, FromageBot, KinematicBot)
+        )
         self.assertTrue(players[0].name)
         self.assertEqual(players[1].name, "Player2")
 
@@ -263,7 +265,7 @@ class TestSetPlayers(unittest.TestCase):
     def testDierollDefensivePath(self):
         """Verify dieroll() raises ValueError when chooseDice() returns an unexpected value."""
         bot = Bot(name="WeirdDice")
-        with patch.object(bot, 'chooseDice', return_value=99):
+        with patch.object(bot, "chooseDice", return_value=99):
             with self.assertRaises(ValueError):
                 bot.dieroll()
 
@@ -303,8 +305,9 @@ class TestAskRoster(unittest.TestCase):
 
     def testCustomBotNamesAskedInSeatOrderAfterSeating(self):
         """Saying yes names each bot seat in order; a blank answer keeps that bot's name automatic."""
-        setup = _ScriptedSetup(picks=["Hard", "Human", "Medium", "No more players"],
-                               texts=["Bob", "Zed", ""], confirms=[True])
+        setup = _ScriptedSetup(
+            picks=["Hard", "Human", "Medium", "No more players"], texts=["Bob", "Zed", ""], confirms=[True]
+        )
         self.assertEqual(ask_roster(setup), [Seat("hard", "Zed"), Seat("human", "Bob"), Seat("medium")])
 
     def testAllHumanTableIsNotAskedAboutBotNames(self):

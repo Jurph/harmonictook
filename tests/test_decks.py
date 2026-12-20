@@ -36,7 +36,7 @@ class TestStoreOperations(unittest.TestCase):
         cheap = table.names(maxcost=1)
         self.assertIn("Wheat Field", cheap)
         self.assertIn("Ranch", cheap)
-        self.assertNotIn("Mine", cheap)     # costs 6
+        self.assertNotIn("Mine", cheap)  # costs 6
         self.assertNotIn("Stadium", cheap)  # costs 6
 
     def testStoreAppendNonCard(self):

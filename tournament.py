@@ -49,9 +49,7 @@ def _glicko_e(r: float, r_j: float, rd_j: float) -> float:
     return 1.0 / (1.0 + 10.0 ** (-_glicko_g(rd_j) * (r - r_j) / 400.0))
 
 
-def _glicko_update(
-    r: float, rd: float, results: list[tuple[float, float, float]]
-) -> tuple[float, float]:
+def _glicko_update(r: float, rd: float, results: list[tuple[float, float, float]]) -> tuple[float, float]:
     """Apply one Glicko-1 rating period update.
 
     results: list of (r_j, rd_j, s_j) for each opponent faced this period.
@@ -61,15 +59,11 @@ def _glicko_update(
     if not results:
         return r, rd
     d_sq_inv = _GLICKO_Q**2 * sum(
-        _glicko_g(rd_j)**2 * _glicko_e(r, r_j, rd_j) * (1.0 - _glicko_e(r, r_j, rd_j))
-        for r_j, rd_j, _ in results
+        _glicko_g(rd_j) ** 2 * _glicko_e(r, r_j, rd_j) * (1.0 - _glicko_e(r, r_j, rd_j)) for r_j, rd_j, _ in results
     )
     d_sq = 1.0 / d_sq_inv if d_sq_inv > 0.0 else float("inf")
     new_rd_sq = 1.0 / (1.0 / rd**2 + 1.0 / d_sq)
-    score_sum = sum(
-        _glicko_g(rd_j) * (s_j - _glicko_e(r, r_j, rd_j))
-        for r_j, rd_j, s_j in results
-    )
+    score_sum = sum(_glicko_g(rd_j) * (s_j - _glicko_e(r, r_j, rd_j)) for r_j, rd_j, s_j in results)
     new_r = r + _GLICKO_Q * new_rd_sq * score_sum
     new_rd = max(_GLICKO_RD_MIN, math.sqrt(new_rd_sq))
     return new_r, new_rd
@@ -78,6 +72,7 @@ def _glicko_update(
 @dataclass
 class TournamentPlayer:
     """Persistent entry in a Swiss tournament."""
+
     label: str
     player_factory: Callable[[str], Player]
     rating: float = field(default=1500.0)
@@ -88,9 +83,10 @@ class TournamentPlayer:
 @dataclass
 class RoundResult:
     """Result of one table within a tournament round."""
-    table: list[str]                  # labels in finish order (highest score first)
-    finish_scores: dict[str, int]     # label → finish_score
-    rating_deltas: dict[str, float]   # label → rating change from this table
+
+    table: list[str]  # labels in finish order (highest score first)
+    finish_scores: dict[str, int]  # label → finish_score
+    rating_deltas: dict[str, float]  # label → rating change from this table
 
 
 def finish_score(player: Player, game: Game) -> int:
@@ -106,15 +102,19 @@ def finish_score(player: Player, game: Game) -> int:
 
 def make_evbot(n_horizon: int) -> Callable[[str], EVBot]:
     """Return a factory that creates an EVBot with the given planning horizon."""
+
     def factory(name: str) -> EVBot:
         return EVBot(name=name, n_horizon=n_horizon)
+
     return factory
 
 
 def make_kinematic_bot(a: float, eruv_offset: int) -> Callable[[str], KinematicBot]:
     """Return a factory that creates a KinematicBot with the given parameters."""
+
     def factory(name: str) -> KinematicBot:
         return KinematicBot(name=name, a=a, eruv_offset=eruv_offset)
+
     factory.__name__ = f"KinematicBot(a={a},o={eruv_offset:+d})"
     return factory
 
@@ -151,18 +151,20 @@ def _write_game_record(
         income_cards = [c.name for c in player.deck.deck if not isinstance(c, UpgradeCard)]
         deck_counts = dict(Counter(income_cards))
         income_ev = pmf_mean(round_pmf(player, game.players))
-        player_records.append({
-            "label": label,
-            "bot_type": type(player).__name__,
-            "winner": player is game.winner,
-            "score": scores[label],
-            "eruv": tuv_expected(player, game),
-            "bank": player.bank,
-            "landmarks": landmarks,
-            "deck": deck_counts,
-            "income_ev": round(income_ev, 4),
-            "card_payouts": by_player[label],
-        })
+        player_records.append(
+            {
+                "label": label,
+                "bot_type": type(player).__name__,
+                "winner": player is game.winner,
+                "score": scores[label],
+                "eruv": tuv_expected(player, game),
+                "bank": player.bank,
+                "landmarks": landmarks,
+                "deck": deck_counts,
+                "income_ev": round(income_ev, 4),
+                "card_payouts": by_player[label],
+            }
+        )
     record = {
         "turns": game.turn_number,
         "n_players": len(game.players),
@@ -232,7 +234,7 @@ def _seeded_tables(players: list[TournamentPlayer], table_size: int) -> list[lis
     by_rating = sorted(players, key=lambda tp: -tp.rating)
     tables = []
     for i in range(0, len(by_rating), table_size):
-        group = by_rating[i:i + table_size]
+        group = by_rating[i : i + table_size]
         tables.append(list(reversed(group)))  # highest rating → last turn order
     return tables
 
@@ -265,8 +267,7 @@ def _avoid_pair_repeats(
         a, b = tables[i]
         if b.label in recent.get(a.label, set()):
             c, d = tables[i + 1]
-            if (c.label not in recent.get(a.label, set())
-                    and d.label not in recent.get(b.label, set())):
+            if c.label not in recent.get(a.label, set()) and d.label not in recent.get(b.label, set()):
                 tables[i] = [a, c]
                 tables[i + 1] = [b, d]
     return tables
@@ -330,7 +331,7 @@ def run_swiss_tournament(
         if day == 1:
             shuffled = list(entries)
             random.shuffle(shuffled)
-            r1_tables = [shuffled[i:i + 2] for i in range(0, len(shuffled), 2)]
+            r1_tables = [shuffled[i : i + 2] for i in range(0, len(shuffled), 2)]
         else:
             r1_tables = _seeded_tables(entries, 2)
         r1_results = [_run_table(t, stats_path, records_path) for t in r1_tables]
@@ -394,43 +395,47 @@ def _default_swiss_field() -> list[TournamentPlayer]:
     ev3 = make_evbot(3)
     k45 = make_kinematic_bot(0.45, 1)
     return [
-        TournamentPlayer(label="Rascal",   player_factory=Bot),
-        TournamentPlayer(label="Rebeka",   player_factory=Bot),
-        TournamentPlayer(label="Rex",      player_factory=Bot),
-        TournamentPlayer(label="Tim",      player_factory=ThoughtfulBot),
-        TournamentPlayer(label="Tay",      player_factory=ThoughtfulBot),
-        TournamentPlayer(label="Thea",     player_factory=ThoughtfulBot),
-        TournamentPlayer(label="Madison",  player_factory=MarathonBot),
-        TournamentPlayer(label="Michael",  player_factory=MarathonBot),
-        TournamentPlayer(label="Mia",      player_factory=MarathonBot),
-        TournamentPlayer(label="Iggy",     player_factory=ImpatientBot),
-        TournamentPlayer(label="Izzy",     player_factory=ImpatientBot),
-        TournamentPlayer(label="Iris",     player_factory=ImpatientBot),
-        TournamentPlayer(label="Edgar",    player_factory=ev3),
-        TournamentPlayer(label="Ellen",    player_factory=ev3),
-        TournamentPlayer(label="Evan",     player_factory=ev3),
-        TournamentPlayer(label="Chadd",    player_factory=CoverageBot),
-        TournamentPlayer(label="Carli",    player_factory=CoverageBot),
-        TournamentPlayer(label="Casey",    player_factory=CoverageBot),
+        TournamentPlayer(label="Rascal", player_factory=Bot),
+        TournamentPlayer(label="Rebeka", player_factory=Bot),
+        TournamentPlayer(label="Rex", player_factory=Bot),
+        TournamentPlayer(label="Tim", player_factory=ThoughtfulBot),
+        TournamentPlayer(label="Tay", player_factory=ThoughtfulBot),
+        TournamentPlayer(label="Thea", player_factory=ThoughtfulBot),
+        TournamentPlayer(label="Madison", player_factory=MarathonBot),
+        TournamentPlayer(label="Michael", player_factory=MarathonBot),
+        TournamentPlayer(label="Mia", player_factory=MarathonBot),
+        TournamentPlayer(label="Iggy", player_factory=ImpatientBot),
+        TournamentPlayer(label="Izzy", player_factory=ImpatientBot),
+        TournamentPlayer(label="Iris", player_factory=ImpatientBot),
+        TournamentPlayer(label="Edgar", player_factory=ev3),
+        TournamentPlayer(label="Ellen", player_factory=ev3),
+        TournamentPlayer(label="Evan", player_factory=ev3),
+        TournamentPlayer(label="Chadd", player_factory=CoverageBot),
+        TournamentPlayer(label="Carli", player_factory=CoverageBot),
+        TournamentPlayer(label="Casey", player_factory=CoverageBot),
         TournamentPlayer(label="Felicity", player_factory=FromageBot),
         TournamentPlayer(label="Franklin", player_factory=FromageBot),
-        TournamentPlayer(label="Fiona",    player_factory=FromageBot),
-        TournamentPlayer(label="Kim",      player_factory=k45),
+        TournamentPlayer(label="Fiona", player_factory=FromageBot),
+        TournamentPlayer(label="Kim", player_factory=k45),
         TournamentPlayer(label="Kourtney", player_factory=k45),
-        TournamentPlayer(label="Khloe",    player_factory=k45),
+        TournamentPlayer(label="Khloe", player_factory=k45),
     ]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Swiss bot tournament")
-    parser.add_argument("--days", type=int, default=1, metavar="N",
-                        help="number of 4-round days in the Swiss tournament (default: 1)")
-    parser.add_argument("--stats", metavar="FILE", default=None,
-                        help="append per-game stats (turns, n, scores) to FILE")
-    parser.add_argument("--records", metavar="FILE", default=None,
-                        help="append per-game JSONL records (decks, ERUV, bot type) to FILE")
-    parser.add_argument("--seed", type=int, default=None, metavar="N",
-                        help="random seed for reproducible tournament runs")
+    parser.add_argument(
+        "--days", type=int, default=1, metavar="N", help="number of 4-round days in the Swiss tournament (default: 1)"
+    )
+    parser.add_argument(
+        "--stats", metavar="FILE", default=None, help="append per-game stats (turns, n, scores) to FILE"
+    )
+    parser.add_argument(
+        "--records", metavar="FILE", default=None, help="append per-game JSONL records (decks, ERUV, bot type) to FILE"
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None, metavar="N", help="random seed for reproducible tournament runs"
+    )
     args = parser.parse_args()
 
     if args.seed is not None:

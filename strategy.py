@@ -25,11 +25,20 @@ from harmonictook import (
 # Probability tables
 # ---------------------------------------------------------------------------
 
-ONE_DIE_PROB: dict[int, float] = {i: 1/6 for i in range(1, 7)}
+ONE_DIE_PROB: dict[int, float] = {i: 1 / 6 for i in range(1, 7)}
 
 TWO_DIE_PROB: dict[int, float] = {
-    2: 1/36, 3: 2/36, 4: 3/36,  5: 4/36,  6: 5/36,
-    7: 6/36, 8: 5/36, 9: 4/36, 10: 3/36, 11: 2/36, 12: 1/36,
+    2: 1 / 36,
+    3: 2 / 36,
+    4: 3 / 36,
+    5: 4 / 36,
+    6: 5 / 36,
+    7: 6 / 36,
+    8: 5 / 36,
+    9: 4 / 36,
+    10: 3 / 36,
+    11: 2 / 36,
+    12: 1 / 36,
 }
 
 P_DOUBLES: float = 6 / 36
@@ -38,6 +47,7 @@ P_DOUBLES: float = 6 / 36
 # ---------------------------------------------------------------------------
 # Private helpers
 # ---------------------------------------------------------------------------
+
 
 def _num_dice(player: Player) -> int:
     """Return the number of dice this player rolls (2 with Train Station, else 1)."""
@@ -70,9 +80,7 @@ def _own_turn_coverage(player: Player, num_dice: int) -> float:
     prob_table = ONE_DIE_PROB if num_dice == 1 else TWO_DIE_PROB
     own_turn_cards = [c for c in player.deck.deck if not isinstance(c, (Red, UpgradeCard))]
     return sum(
-        prob
-        for die_value, prob in prob_table.items()
-        if any(die_value in card.hitsOn for card in own_turn_cards)
+        prob for die_value, prob in prob_table.items() if any(die_value in card.hitsOn for card in own_turn_cards)
     )
 
 
@@ -137,6 +145,7 @@ def _own_turn_income(player: Player, players: list[Player], roll: int) -> int:
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def p_hits(hitsOn: list[int], num_dice: int) -> float:
     """Return the probability that a roll of num_dice dice lands on any value in hitsOn.
 
@@ -162,16 +171,14 @@ def _ev_businesscenter(card: BusinessCenter, owner: Player, players: list[Player
     if not opponents:
         return 0.0
 
-    own_cards = [c for c in owner.deck.deck
-                 if not isinstance(c, (UpgradeCard, BusinessCenter))]
+    own_cards = [c for c in owner.deck.deck if not isinstance(c, (UpgradeCard, BusinessCenter))]
     if not own_cards:
         return 0.0
 
     best_net = 0.0
 
     for target in opponents:
-        target_cards = [c for c in target.deck.deck
-                        if not isinstance(c, (UpgradeCard, BusinessCenter))]
+        target_cards = [c for c in target.deck.deck if not isinstance(c, (UpgradeCard, BusinessCenter))]
         if not target_cards:
             continue
 
@@ -191,10 +198,7 @@ def _ev_businesscenter(card: BusinessCenter, owner: Player, players: list[Player
     return best_net * p_hits([6], _num_dice(owner)) * _turn_multiplier(owner) * N
 
 
-
-def _train_station_gain(
-    player: Player, players: list[Player], market_cards: list[Card], N: int
-) -> float:
+def _train_station_gain(player: Player, players: list[Player], market_cards: list[Card], N: int) -> float:
     """Forward-looking EV of Train Station: gain from switching to the 2-dice card range.
 
     Partitions market cards into 1-die-range (max hit ≤ 6) and 2-die-range (min hit ≥ 7).
@@ -203,14 +207,8 @@ def _train_station_gain(
     opponents' dice counts, not the owner's.
     Returns max(0, median(ev_2die_nonzero) − median(ev_1die)) × N.
     """
-    one_die_cards = [
-        c for c in market_cards
-        if not isinstance(c, UpgradeCard) and c.hitsOn and max(c.hitsOn) <= 6
-    ]
-    two_die_cards = [
-        c for c in market_cards
-        if not isinstance(c, UpgradeCard) and c.hitsOn and min(c.hitsOn) >= 7
-    ]
+    one_die_cards = [c for c in market_cards if not isinstance(c, UpgradeCard) and c.hitsOn and max(c.hitsOn) <= 6]
+    two_die_cards = [c for c in market_cards if not isinstance(c, UpgradeCard) and c.hitsOn and min(c.hitsOn) >= 7]
     if not two_die_cards:
         return 0.0
 
@@ -230,7 +228,6 @@ def _train_station_gain(
     med_2die = statistics.median(evs_2die_nonzero)
     med_1die = statistics.median(evs_1die) if evs_1die else 0.0
     return max(0.0, med_2die - med_1die) * N
-
 
 
 def portfolio_ev(player: Player, players: list[Player], N: int = 1) -> float:
@@ -265,10 +262,7 @@ def coverage_value(card: Card, owner: Player, players: list[Player]) -> float:
     if isinstance(card, Blue):
         return sum(p_hits(card.hitsOn, _num_dice(p)) * _turn_multiplier(p) for p in players)
     if isinstance(card, Red):
-        return sum(
-            p_hits(card.hitsOn, _num_dice(p)) * _turn_multiplier(p)
-            for p in players if p is not owner
-        )
+        return sum(p_hits(card.hitsOn, _num_dice(p)) * _turn_multiplier(p) for p in players if p is not owner)
     # Green, Stadium, TVStation, BusinessCenter: fires only on the owner's roll
     return p_hits(card.hitsOn, _num_dice(owner)) * _turn_multiplier(owner)
 
@@ -331,8 +325,7 @@ def delta_coverage(card: Card, owner: Player, players: list[Player]) -> float:
 
 
 def delta_ev(
-    card: Card, player: Player, players: list[Player],
-    N: int = 1, market_cards: list[Card] | None = None
+    card: Card, player: Player, players: list[Player], N: int = 1, market_cards: list[Card] | None = None
 ) -> float:
     """Return the marginal EV gain from adding card to player's deck.
 
@@ -444,9 +437,7 @@ def _opponent_turn_income(observer: Player, roller: Player, roll: int) -> int:
     return total
 
 
-def opponent_turn_pmf(
-    observer: Player, roller: Player, players: list[Player]
-) -> dict[int, float]:
+def opponent_turn_pmf(observer: Player, roller: Player, players: list[Player]) -> dict[int, float]:
     """PMF of income for observer when roller takes their turn.
 
     Fires: observer's Blue (all rolls), observer's Red (roller's turn only).
@@ -529,9 +520,7 @@ def pmf_mass_at_least(pmf: dict[int, float], threshold: int) -> float:
     return sum(p for x, p in pmf.items() if x >= threshold)
 
 
-def _prob_win_in_n_rounds(
-    player: Player, players: list[Player], n_rounds: int
-) -> float:
+def _prob_win_in_n_rounds(player: Player, players: list[Player], n_rounds: int) -> float:
     """Core computation: P(cumulative n_rounds income >= deficit), given a players list.
 
     Shared by prob_victory_within_n_rounds (Game wrapper) and MarathonBot (no Game).
@@ -551,9 +540,7 @@ def _prob_win_in_n_rounds(
     return pmf_mass_at_least(acc, deficit)
 
 
-def prob_victory_within_n_rounds(
-    player: Player, game: Game, n_rounds: int
-) -> float:
+def prob_victory_within_n_rounds(player: Player, game: Game, n_rounds: int) -> float:
     """Probability that cumulative income over n_rounds meets or exceeds the coin deficit.
 
     Uses the n-fold convolution of round_pmf: "how sure are we that we'll be across
@@ -588,11 +575,7 @@ def _landmark_cost_remaining(player: Player) -> int:
     Sums UpgradeCard.orangeCards cost for each landmark the player does not own.
     """
     owned_names = {c.name for c in player.deck.deck if isinstance(c, UpgradeCard)}
-    return sum(
-        UpgradeCard.orangeCards[name][0]
-        for name in UpgradeCard.orangeCards
-        if name not in owned_names
-    )
+    return sum(UpgradeCard.orangeCards[name][0] for name in UpgradeCard.orangeCards if name not in owned_names)
 
 
 def tuv_expected(player: Player, game: Game) -> float:
@@ -659,11 +642,6 @@ def score_purchase_options(player: Player, cards: list[Card], players: list[Play
     """
     if not cards:
         return {}
-    scored = [
-        (card, delta_ev(card, player, players, N, market_cards=cards))
-        for card in cards
-    ]
+    scored = [(card, delta_ev(card, player, players, N, market_cards=cards)) for card in cards]
     scored.sort(key=lambda pair: pair[1], reverse=True)
     return dict(scored)
-
-

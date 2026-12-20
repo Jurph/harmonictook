@@ -83,21 +83,21 @@ class TestCards(unittest.TestCase):
         testbot = self.testbot
         otherbot = self.otherbot
         for _ in range(3):
-            self.game.market.append(Red("Crimson Card", 2, 2, 10, [1,2,3,4,5]))
+            self.game.market.append(Red("Crimson Card", 2, 2, 10, [1, 2, 3, 4, 5]))
         otherbot.buy("Crimson Card", self.game.market)
         testbot.buy("Crimson Card", self.game.market)
         testbot.isrollingdice = True
         before = testbot.bank
         otherbefore = otherbot.bank
         for dieroll in range(1, 13):
-           for bot in self.game.players:
+            for bot in self.game.players:
                 for card in bot.deck.deck:
                     if dieroll in card.hitsOn:
                         card.trigger(self.game.players)
         after = testbot.bank
         otherafter = otherbot.bank
-        self.assertEqual(after-before, 3)
-        self.assertEqual(otherafter-otherbefore, 1)
+        self.assertEqual(after - before, 3)
+        self.assertEqual(otherafter - otherbefore, 1)
 
     def testCardInteractions(self):
         """Verify correct cumulative payouts when multiple card types activate in one round."""
@@ -159,7 +159,6 @@ class TestCards(unittest.TestCase):
         # Cafe normally pays 1, but with Shopping Mall should pay 2
         self.assertEqual(after - before, 2)
         self.assertEqual(otherbot_before - otherbot_after, 2)
-
 
     def testShoppingMallConvenienceStore(self):
         """Verify Shopping Mall adds +1 to Convenience Store payout (Green card path)."""
@@ -259,18 +258,18 @@ class TestCardOrdering(unittest.TestCase):
         forest = Blue("Forest", 5, 3, 1, [5])
         wheat2 = Blue("Wheat Field", 1, 1, 1, [1])  # identical sortvalue to wheat
 
-        self.assertNotEqual(wheat, forest)          # __ne__ True branch
-        self.assertFalse(wheat != wheat2)           # __ne__ False branch (equal sortvalues)
+        self.assertNotEqual(wheat, forest)  # __ne__ True branch
+        self.assertFalse(wheat != wheat2)  # __ne__ False branch (equal sortvalues)
 
-        self.assertLessEqual(wheat, forest)         # __le__ True branch (strictly less)
-        self.assertLessEqual(wheat, wheat2)         # __le__ True branch (equal)
-        self.assertFalse(forest <= wheat)           # __le__ False branch
+        self.assertLessEqual(wheat, forest)  # __le__ True branch (strictly less)
+        self.assertLessEqual(wheat, wheat2)  # __le__ True branch (equal)
+        self.assertFalse(forest <= wheat)  # __le__ False branch
 
-        self.assertFalse(wheat > forest)            # __gt__ False branch
+        self.assertFalse(wheat > forest)  # __gt__ False branch
 
-        self.assertGreaterEqual(forest, wheat)      # __ge__ True branch (strictly greater)
-        self.assertGreaterEqual(wheat, wheat2)      # __ge__ True branch (equal)
-        self.assertFalse(wheat >= forest)           # __ge__ False branch
+        self.assertGreaterEqual(forest, wheat)  # __ge__ True branch (strictly greater)
+        self.assertGreaterEqual(wheat, wheat2)  # __ge__ True branch (equal)
+        self.assertFalse(wheat >= forest)  # __ge__ False branch
 
     def testCardComparisonWithNonCard(self):
         """Verify __eq__ and __lt__ return NotImplemented (not an exception) when compared to a non-Card."""
@@ -315,9 +314,9 @@ class TestDescribeMethods(unittest.TestCase):
         self.assertIn("Shopping Mall", Green("Convenience Store", 3, 2, 3, [4]).describe())
 
     def test_green_describe_factory_names_category(self):
-        self.assertIn("Ranch",  Green("Cheese Factory", 6, 5, 3, [7], multiplies=2).describe())
-        self.assertIn("Gear",   Green("Furniture Factory", 6, 3, 3, [8], multiplies=5).describe())
-        self.assertIn("Grain",  Green("F&V Market", 8, 2, 2, [11, 12], multiplies=1).describe())
+        self.assertIn("Ranch", Green("Cheese Factory", 6, 5, 3, [7], multiplies=2).describe())
+        self.assertIn("Gear", Green("Furniture Factory", 6, 3, 3, [8], multiplies=5).describe())
+        self.assertIn("Grain", Green("F&V Market", 8, 2, 2, [11, 12], multiplies=1).describe())
 
     def test_red_describe_steals(self):
         self.assertIn("Steals", Red("Cafe", 4, 2, 1, [3]).describe())
@@ -332,8 +331,9 @@ class TestDescribeMethods(unittest.TestCase):
 
     def test_upgrade_describe_non_empty(self):
         for name in UpgradeCard.orangeCards:
-            self.assertGreater(len(UpgradeCard(name).describe()), 0,
-                msg=f"UpgradeCard('{name}').describe() must not be empty")
+            self.assertGreater(
+                len(UpgradeCard(name).describe()), 0, msg=f"UpgradeCard('{name}').describe() must not be empty"
+            )
 
 
 class TestRecordingDisplayAndMarketState(unittest.TestCase):
@@ -342,6 +342,7 @@ class TestRecordingDisplayAndMarketState(unittest.TestCase):
     def test_recording_display_collects_events(self):
         from events import Event  # noqa: PLC0415
         from harmonictook import RecordingDisplay  # noqa: PLC0415
+
         rec = RecordingDisplay()
         self.assertEqual(rec.events, [])
         e1 = Event(type="roll", player="A", value=3)
@@ -367,6 +368,7 @@ class TestRecordingDisplayAndMarketState(unittest.TestCase):
         path still works correctly — the important thing is the no-arg path doesn't crash.
         """
         from harmonictook import NullDisplay  # noqa: PLC0415
+
         game = Game(players=2)
         # Give player[0] all landmarks so the game ends instantly
         p = game.players[0]
@@ -386,6 +388,7 @@ class TestDisplayContract(unittest.TestCase):
     def test_null_display_show_state_is_silent(self):
         """NullDisplay.show_state() produces no output."""
         from harmonictook import NullDisplay  # noqa: PLC0415
+
         game = Game(players=2)
         buf = io.StringIO()
         sys.stdout = buf
@@ -398,6 +401,7 @@ class TestDisplayContract(unittest.TestCase):
     def test_plain_text_display_show_state_contains_player_names(self):
         """PlainTextDisplay.show_state() prints each player's name."""
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
+
         game = Game(players=2)
         buf = io.StringIO()
         sys.stdout = buf
@@ -412,6 +416,7 @@ class TestDisplayContract(unittest.TestCase):
     def test_plain_text_display_show_state_contains_market(self):
         """PlainTextDisplay.show_state() prints the word 'Market' and at least one card name."""
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
+
         game = Game(players=2)
         buf = io.StringIO()
         sys.stdout = buf
@@ -431,6 +436,7 @@ class TestDisplayContract(unittest.TestCase):
 
         from events import Event, EventType  # noqa: PLC0415
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
+
         all_types = set(get_args(EventType))
         silent = PlainTextDisplay.SILENT_EVENTS
         self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")
@@ -439,10 +445,22 @@ class TestDisplayContract(unittest.TestCase):
             with self.subTest(event_type=t):
                 buf = io.StringIO()
                 with redirect_stdout(buf):
-                    display.show_events([Event(type=t, player="Alice", card="Wheat Field", target="Bob",
-                                               value=3, is_doubles=True, card_type=1,
-                                               message="sample message", remaining_bank=5,
-                                               target_card="Forest")])
+                    display.show_events(
+                        [
+                            Event(
+                                type=t,
+                                player="Alice",
+                                card="Wheat Field",
+                                target="Bob",
+                                value=3,
+                                is_doubles=True,
+                                card_type=1,
+                                message="sample message",
+                                remaining_bank=5,
+                                target_card="Forest",
+                            )
+                        ]
+                    )
                 if t in silent:
                     self.assertEqual(buf.getvalue(), "")
                 else:
@@ -455,6 +473,7 @@ class TestDisplayContract(unittest.TestCase):
 
         from events import event_bc_swap  # noqa: PLC0415
         from harmonictook import PlainTextDisplay  # noqa: PLC0415
+
         buf = io.StringIO()
         with redirect_stdout(buf):
             PlainTextDisplay().show_events([event_bc_swap("Alice", "Wheat Field", "Bob", "Mine")])
@@ -469,6 +488,7 @@ class TestDisplayContract(unittest.TestCase):
         class IncompleteDisplay(Renderer):
             def show_events(self, events: list[Event]) -> None:
                 pass
+
             # show_state deliberately omitted
 
         with self.assertRaises(TypeError):

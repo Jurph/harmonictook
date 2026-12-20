@@ -29,6 +29,7 @@ class TestBotTurnPacing(unittest.TestCase):
         """A bot turn rendered to the terminal pauses after the roll and after the buy."""
         import io  # noqa: PLC0415
         from contextlib import redirect_stdout  # noqa: PLC0415
+
         game = Game(bots=2)
         with patch("harmonictook.time.sleep") as sleep, redirect_stdout(io.StringIO()):
             game.next_turn(PlainTextDisplay())
@@ -41,7 +42,7 @@ class TestGameFlow(unittest.TestCase):
     def setUp(self):
         self.game = Game(players=2)
 
-    @patch('harmonictook.random.randint', return_value=3)
+    @patch("harmonictook.random.randint", return_value=3)
     def testNextTurnReturnsDoubles(self, mock_randint):
         """Verify next_turn() emits a doubles roll event when a bot with Train Station rolls 3+3."""
         player = self.game.players[0]
@@ -50,7 +51,7 @@ class TestGameFlow(unittest.TestCase):
         result = self.game.next_turn()
         self.assertTrue(any(e.type == "roll" and e.is_doubles for e in result))
 
-    @patch('harmonictook.random.randint', return_value=7)
+    @patch("harmonictook.random.randint", return_value=7)
     def testNextTurnPassAction(self, mock_randint):
         """Verify next_turn() emits a 'pass' event when the rolling player has no coins."""
         player = self.game.players[0]
@@ -59,7 +60,7 @@ class TestGameFlow(unittest.TestCase):
         pass_events = [e for e in events if e.type == "pass"]
         self.assertTrue(pass_events)
 
-    @patch('harmonictook.random.randint', side_effect=[2, 4])
+    @patch("harmonictook.random.randint", side_effect=[2, 4])
     def testNextTurnRadioTower(self, mock_randint):
         """Verify next_turn() uses the Radio Tower re-roll when the initial roll is below 5."""
         player = self.game.players[0]
@@ -69,7 +70,7 @@ class TestGameFlow(unittest.TestCase):
         # randint called twice: initial roll (2 → triggers re-roll) + re-roll (4)
         self.assertEqual(mock_randint.call_count, 2)
 
-    @patch('harmonictook.random.randint', return_value=12)
+    @patch("harmonictook.random.randint", return_value=12)
     def testNextTurnMarketRefresh(self, mock_randint):
         """Verify next_turn() removes a unique card from the market when the current player already owns it."""
         player = self.game.players[0]
@@ -81,13 +82,13 @@ class TestGameFlow(unittest.TestCase):
         self.game.next_turn()
         self.assertNotIn("TV Station", self.game.market.names())
 
-
     def testGetPurchaseOptionsAffordable(self):
         """Verify get_purchase_options() returns Card objects the current player can afford."""
         player = self.game.players[0]
         options = self.game.get_purchase_options()
-        self.assertTrue(all(isinstance(c, Card) for c in options),
-            "get_purchase_options must return Card objects, not strings")
+        self.assertTrue(
+            all(isinstance(c, Card) for c in options), "get_purchase_options must return Card objects, not strings"
+        )
         for card in options:
             self.assertLessEqual(card.cost, player.bank)
 
@@ -103,8 +104,9 @@ class TestGameFlow(unittest.TestCase):
         player.deposit(100)
         options = self.game.get_purchase_options()
         names = {c.name for c in options}
-        self.assertIn("Train Station", names,
-            "get_purchase_options must include affordable landmarks, not just market cards")
+        self.assertIn(
+            "Train Station", names, "get_purchase_options must include affordable landmarks, not just market cards"
+        )
 
     def testRunSimpleWin(self):
         """Verify run() sets game.winner and exits when a player holds all four upgrades."""
@@ -133,7 +135,7 @@ class TestGameFlow(unittest.TestCase):
             player.hasRadioTower = True
             return [Event(type="roll", player=player.name, value=5, is_doubles=False)]
 
-        with patch.object(self.game, 'next_turn', side_effect=mock_next_turn):
+        with patch.object(self.game, "next_turn", side_effect=mock_next_turn):
             self.game.run(display=NullDisplay())
 
         self.assertGreaterEqual(call_count[0], 2)

@@ -58,14 +58,14 @@ class TestProbabilityTables(unittest.TestCase):
         self.assertAlmostEqual(sum(TWO_DIE_PROB.values()), 1.0, places=10)
 
     def test_p_doubles(self):
-        self.assertAlmostEqual(P_DOUBLES, 1/6, places=10)
+        self.assertAlmostEqual(P_DOUBLES, 1 / 6, places=10)
 
 
 class TestPHits(unittest.TestCase):
     """Verify p_hits returns correct probabilities for various hitsOn lists and die counts."""
 
     def test_single_face_one_die(self):
-        self.assertAlmostEqual(p_hits([1], 1), 1/6, places=10)
+        self.assertAlmostEqual(p_hits([1], 1), 1 / 6, places=10)
 
     def test_all_faces_one_die(self):
         self.assertAlmostEqual(p_hits([1, 2, 3, 4, 5, 6], 1), 1.0, places=10)
@@ -75,14 +75,14 @@ class TestPHits(unittest.TestCase):
         self.assertAlmostEqual(p_hits([7], 1), 0.0, places=10)
 
     def test_seven_with_two_dice(self):
-        self.assertAlmostEqual(p_hits([7], 2), 6/36, places=10)
+        self.assertAlmostEqual(p_hits([7], 2), 6 / 36, places=10)
 
     def test_two_with_two_dice(self):
-        self.assertAlmostEqual(p_hits([2], 2), 1/36, places=10)
+        self.assertAlmostEqual(p_hits([2], 2), 1 / 36, places=10)
 
     def test_multi_face_two_dice(self):
         """6+7+8 with 2 dice: 5/36 + 6/36 + 5/36 = 16/36."""
-        self.assertAlmostEqual(p_hits([6, 7, 8], 2), 16/36, places=10)
+        self.assertAlmostEqual(p_hits([6, 7, 8], 2), 16 / 36, places=10)
 
     def test_upgrade_sentinel_returns_zero(self):
         """Sentinel value 99 (UpgradeCard) is not in any probability table."""
@@ -140,7 +140,7 @@ class TestEVGreen(unittest.TestCase):
         card = Green("Convenience Store", 3, 2, 3, [4])
         self.owner.hasShoppingMall = True
         # p_hits([4], 1) = 1/6; payout = 4
-        expected = 4 * (1/6)
+        expected = 4 * (1 / 6)
         self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), expected, places=10)
 
     def test_factory_with_matching_cards(self):
@@ -151,7 +151,7 @@ class TestEVGreen(unittest.TestCase):
         self.owner.deck.append(Blue("Ranch", 2, 1, 1, [2]))
         factory = Green("Cheese Factory", 6, 5, 3, [7], 2)
         # 2 ranches in deck, fires on [7] with 2 dice -> P = 6/36
-        expected = 3 * 2 * (6/36)
+        expected = 3 * 2 * (6 / 36)
         self.assertAlmostEqual(delta_ev(factory, self.owner, self.game.players), expected, places=10)
 
     def test_factory_with_no_matching_cards(self):
@@ -201,7 +201,7 @@ class TestEVStadium(unittest.TestCase):
         for p in game.players:
             p.deposit(100)
         card = Stadium()
-        self.assertAlmostEqual(delta_ev(card, owner, game.players), 2/6, places=10)
+        self.assertAlmostEqual(delta_ev(card, owner, game.players), 2 / 6, places=10)
 
     def test_three_players(self):
         """3 players: net=2*2=4; ev == 4/6."""
@@ -210,7 +210,7 @@ class TestEVStadium(unittest.TestCase):
         for p in game.players:
             p.deposit(100)
         card = Stadium()
-        self.assertAlmostEqual(delta_ev(card, owner, game.players), 4/6, places=10)
+        self.assertAlmostEqual(delta_ev(card, owner, game.players), 4 / 6, places=10)
 
 
 class TestPortfolioEV(unittest.TestCase):
@@ -228,7 +228,7 @@ class TestPortfolioEV(unittest.TestCase):
         Bakery: 1 * (2/6) * 1 (own roll only) = 2/6
         Total = 4/6
         """
-        expected = 2/6 + 2/6
+        expected = 2 / 6 + 2 / 6
         self.assertAlmostEqual(portfolio_ev(self.player, self.game.players), expected, places=10)
 
     def test_scales_with_N(self):
@@ -339,7 +339,8 @@ class TestDeltaEV(unittest.TestCase):
         card.owner = self.player
         self.assertAlmostEqual(
             delta_ev(card, self.player, self.game.players, market_cards=[wheat]),
-            0.0, places=10,
+            0.0,
+            places=10,
         )
 
     def test_train_station_ignores_family_restaurant(self):
@@ -349,7 +350,8 @@ class TestDeltaEV(unittest.TestCase):
         card.owner = self.player
         self.assertAlmostEqual(
             delta_ev(card, self.player, self.game.players, market_cards=[fam_rest]),
-            0.0, places=10,
+            0.0,
+            places=10,
         )
 
 
@@ -390,13 +392,13 @@ class TestEVTVStation(unittest.TestCase):
     def test_rich_opponent(self):
         """Opponent with 100 coins: steal capped at 5; P(6,1die)=1/6."""
         card = TVStation()
-        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 5 * (1/6), places=10)
+        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 5 * (1 / 6), places=10)
 
     def test_poor_opponent(self):
         """Opponent with only 2 coins: steal capped at 2."""
         self.other.bank = 2
         card = TVStation()
-        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 2 * (1/6), places=10)
+        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 2 * (1 / 6), places=10)
 
     def test_scales_with_N(self):
         card = TVStation()
@@ -462,9 +464,12 @@ class TestEVBusinessCenter(unittest.TestCase):
         self.target.deck.deck.remove(factory)
         ev_without_factory = delta_ev(card, self.owner, self.game.players)
 
-        self.assertGreater(ev_without_factory, ev_with_factory,
+        self.assertGreater(
+            ev_without_factory,
+            ev_with_factory,
             msg="Spite filter should force a more expensive give when Ranch feeds target's "
-                "Cheese Factory, reducing BC net EV")
+            "Cheese Factory, reducing BC net EV",
+        )
 
     def test_no_opponents_returns_zero(self):
         """With no valid opponents (only owner), BC returns 0."""
@@ -498,7 +503,7 @@ class TestEVBot(unittest.TestCase):
         card2.owner = self.bot
         result = self.bot.chooseCard([card1, card2])
         self.assertIsInstance(result, str)
-        self.assertIn(result, ['Wheat Field', 'Mine'])
+        self.assertIn(result, ["Wheat Field", "Mine"])
 
     def test_returns_none_for_empty_options(self):
         """Empty options list returns None regardless of game context."""
@@ -557,7 +562,7 @@ class TestCoverageBotChooseCard(unittest.TestCase):
 
     def test_landmark_beats_establishment(self):
         """A landmark is always chosen over a coverage-expanding establishment."""
-        ranch = Blue("Ranch", 2, 1, 1, [2])        # covers new slot
+        ranch = Blue("Ranch", 2, 1, 1, [2])  # covers new slot
         train = UpgradeCard("Train Station")
         ranch.owner = self.bot
         train.owner = self.bot
@@ -675,8 +680,9 @@ class TestDiePMFGuardrails(unittest.TestCase):
         """2d6 is symmetric around 7: pmf[k] == pmf[14-k] for k in 2..7."""
         pmf = _die_pmf(2)
         for k in range(2, 8):
-            self.assertAlmostEqual(pmf[k], pmf[14 - k], places=10,
-                msg=f"pmf[{k}] != pmf[{14-k}] — 2d6 should be symmetric")
+            self.assertAlmostEqual(
+                pmf[k], pmf[14 - k], places=10, msg=f"pmf[{k}] != pmf[{14 - k}] — 2d6 should be symmetric"
+            )
 
     def test_three_dice_support_and_sum(self):
         """3d6: support is exactly {{3..18}} and probabilities sum to 1."""
@@ -705,8 +711,9 @@ class TestConvolveProperties(unittest.TestCase):
         d = _die_pmf(1)
         result = _convolve(d, {0: 1.0})
         for k, v in d.items():
-            self.assertAlmostEqual(result.get(k, 0.0), v, places=10,
-                msg=f"key {k} changed after convolving with identity {{0: 1.0}}")
+            self.assertAlmostEqual(
+                result.get(k, 0.0), v, places=10, msg=f"key {k} changed after convolving with identity {{0: 1.0}}"
+            )
 
     def test_commutative(self):
         """_convolve(a, b) and _convolve(b, a) agree on every key."""
@@ -744,14 +751,14 @@ class TestPMFStatsEdgeCases(unittest.TestCase):
     def test_variance_degenerate_is_zero(self):
         """A certain outcome has zero spread — variance must be exactly 0 regardless of value."""
         for x in [0, 1, -3, 100]:
-            self.assertAlmostEqual(pmf_variance({x: 1.0}), 0.0, places=10,
-                msg=f"Degenerate PMF at x={x} should have variance 0")
+            self.assertAlmostEqual(
+                pmf_variance({x: 1.0}), 0.0, places=10, msg=f"Degenerate PMF at x={x} should have variance 0"
+            )
 
     def test_variance_nonnegative_invariant(self):
         """Variance must be >= 0 for any valid distribution (guards against floating-point sign flip)."""
         for pmf in [_die_pmf(1), _die_pmf(2), {0: 0.5, 1: 0.3, 3: 0.2}]:
-            self.assertGreaterEqual(pmf_variance(pmf), -1e-12,
-                msg="Variance must be non-negative")
+            self.assertGreaterEqual(pmf_variance(pmf), -1e-12, msg="Variance must be non-negative")
 
     def test_percentile_p_zero_or_negative_returns_minimum(self):
         """p <= 0.0 always returns the smallest income in the PMF."""
@@ -845,8 +852,7 @@ class TestOwnTurnPMFLandmarks(unittest.TestCase):
         self.player.deck.append(mine)
         # 1 die: max roll is 6, so Blue[9] never fires — income is always 0
         base = self._pmf()
-        self.assertEqual(set(base.keys()), {0},
-            msg="With 1 die, roll 9 is unreachable — income must always be 0")
+        self.assertEqual(set(base.keys()), {0}, msg="With 1 die, roll 9 is unreachable — income must always be 0")
         # 2 dice: P(9) = 4/36, Mine pays 5
         self.player.hasTrainStation = True
         ts = self._pmf()
@@ -870,8 +876,7 @@ class TestOpponentTurnPMF(unittest.TestCase):
         bakery.owner = self.observer
         self.observer.deck.append(bakery)
         pmf = opponent_turn_pmf(self.observer, self.roller, self.game.players)
-        self.assertEqual(set(pmf.keys()), {0},
-            msg="Green should never appear in opponent_turn_pmf")
+        self.assertEqual(set(pmf.keys()), {0}, msg="Green should never appear in opponent_turn_pmf")
         self.assertAlmostEqual(pmf[0], 1.0, places=10)
 
     def test_blue_card_fires_on_opponent_turn(self):
@@ -919,9 +924,7 @@ class TestRoundPMF(unittest.TestCase):
         game = Game(players=2)
         for p in game.players:
             p.deposit(10)
-        self.assertAlmostEqual(
-            sum(round_pmf(game.players[0], game.players).values()), 1.0, places=10
-        )
+        self.assertAlmostEqual(sum(round_pmf(game.players[0], game.players).values()), 1.0, places=10)
 
     def test_solo_player_equals_own_turn_pmf(self):
         """round_pmf(p, [p]) is identical to own_turn_pmf(p, [p]) — no opponents, no convolution."""
@@ -932,7 +935,9 @@ class TestRoundPMF(unittest.TestCase):
         own = own_turn_pmf(player, [player])
         for k in set(solo_round) | set(own):
             self.assertAlmostEqual(
-                solo_round.get(k, 0.0), own.get(k, 0.0), places=10,
+                solo_round.get(k, 0.0),
+                own.get(k, 0.0),
+                places=10,
                 msg=f"key {k}: round_pmf and own_turn_pmf differ for a solo player",
             )
 
@@ -947,8 +952,9 @@ class TestRoundPMF(unittest.TestCase):
             p.deck.append(card)
         pmf = round_pmf(game.players[0], game.players)
         for k in pmf:
-            self.assertGreaterEqual(k, 0,
-                msg=f"income key {k} is negative — Blue cards should never produce negative income")
+            self.assertGreaterEqual(
+                k, 0, msg=f"income key {k} is negative — Blue cards should never produce negative income"
+            )
 
 
 class TestPMF(unittest.TestCase):
@@ -959,13 +965,13 @@ class TestPMF(unittest.TestCase):
         self.assertEqual(set(pmf.keys()), {1, 2, 3, 4, 5, 6})
         self.assertAlmostEqual(sum(pmf.values()), 1.0, places=10)
         for v in pmf.values():
-            self.assertAlmostEqual(v, 1/6, places=10)
+            self.assertAlmostEqual(v, 1 / 6, places=10)
 
     def test_die_pmf_two_dice(self):
         pmf = _die_pmf(2)
         self.assertEqual(set(pmf.keys()), set(range(2, 13)))
         self.assertAlmostEqual(sum(pmf.values()), 1.0, places=10)
-        self.assertAlmostEqual(pmf[7], 6/36, places=10)
+        self.assertAlmostEqual(pmf[7], 6 / 36, places=10)
 
     def test_convolve_preserves_mass(self):
         a = {0: 0.5, 1: 0.5}
@@ -1004,9 +1010,9 @@ class TestPMF(unittest.TestCase):
         pmf = own_turn_pmf(player, game.players)
         self.assertAlmostEqual(sum(pmf.values()), 1.0, places=10)
         # 1 die: P(1)=1/6 → income 1, else 0
-        self.assertAlmostEqual(pmf.get(0, 0), 5/6, places=10)
-        self.assertAlmostEqual(pmf.get(1, 0), 1/6, places=10)
-        self.assertAlmostEqual(pmf_mean(pmf), 1/6, places=10)
+        self.assertAlmostEqual(pmf.get(0, 0), 5 / 6, places=10)
+        self.assertAlmostEqual(pmf.get(1, 0), 1 / 6, places=10)
+        self.assertAlmostEqual(pmf_mean(pmf), 1 / 6, places=10)
 
     def test_round_pmf_mean_matches_portfolio_ev_simple(self):
         """pmf_mean(round_pmf(...)) matches portfolio_ev for a simple 2p deck (no Amusement Park).
@@ -1026,8 +1032,7 @@ class TestPMF(unittest.TestCase):
         ev_p0 = portfolio_ev(p0, game.players, N=1)
         rp = round_pmf(p0, game.players)
         pmf_ev = pmf_mean(rp)
-        self.assertAlmostEqual(ev_p0, pmf_ev, places=6,
-            msg="round_pmf mean should match portfolio_ev")
+        self.assertAlmostEqual(ev_p0, pmf_ev, places=6, msg="round_pmf mean should match portfolio_ev")
 
 
 class TestTUV(unittest.TestCase):
@@ -1155,9 +1160,10 @@ class TestTUVPercentileAndVariance(unittest.TestCase):
             c.owner = self.p
             self.p.deck.append(c)
         t_pessimist = tuv_percentile(self.p, self.game, p=0.05)
-        t_optimist  = tuv_percentile(self.p, self.game, p=0.5)
-        self.assertLessEqual(t_optimist, t_pessimist,
-            "Higher p (more optimistic income estimate) must yield lower or equal TUV")
+        t_optimist = tuv_percentile(self.p, self.game, p=0.5)
+        self.assertLessEqual(
+            t_optimist, t_pessimist, "Higher p (more optimistic income estimate) must yield lower or equal TUV"
+        )
 
     def test_tuv_variance_increases_with_more_coverage_gaps(self):
         """A deck with sparse coverage has higher income variance than a fully-covered deck.
@@ -1172,8 +1178,7 @@ class TestTUVPercentileAndVariance(unittest.TestCase):
             c.owner = self.p
             self.p.deck.append(c)
         v_dense = tuv_variance(self.p, self.game)
-        self.assertGreater(v_sparse, v_dense,
-            "Sparse-coverage deck should have higher per-round income variance")
+        self.assertGreater(v_sparse, v_dense, "Sparse-coverage deck should have higher per-round income variance")
 
     def test_tuv_variance_nonnegative(self):
         """Income variance is always >= 0 (guards against floating-point sign flip)."""
@@ -1206,10 +1211,14 @@ class TestGlicko(unittest.TestCase):
 
     def test_glicko_update_rd_decreases_after_games(self):
         """Playing games reduces RD (rating uncertainty shrinks with evidence)."""
-        _, new_rd = _glicko_update(1500.0, 200.0, [
-            (1500.0, 200.0, 1.0),
-            (1500.0, 200.0, 0.0),
-        ])
+        _, new_rd = _glicko_update(
+            1500.0,
+            200.0,
+            [
+                (1500.0, 200.0, 1.0),
+                (1500.0, 200.0, 0.0),
+            ],
+        )
         self.assertLess(new_rd, 200.0)
 
     def test_glicko_rd_floor(self):
@@ -1224,7 +1233,7 @@ class TestStrategyCoveragePaths(unittest.TestCase):
     def setUp(self):
         self.game = Game(players=2)
         self.player = self.game.players[0]
-        self.other  = self.game.players[1]
+        self.other = self.game.players[1]
         self.player.deposit(50)
         self.other.deposit(50)
 

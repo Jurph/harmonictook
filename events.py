@@ -18,31 +18,52 @@ from dataclasses import dataclass
 from typing import Literal
 
 EventType = Literal[
-    "turn_start", "roll", "reroll", "card_activates",
-    "payout", "payout_skip", "factory_count",
-    "steal", "steal_activate", "steal_target", "steal_no_target", "steal_skip",
-    "collect", "bc_activate", "bc_bot_payout", "bc_swap", "bc_skip",
-    "bank_status", "deck_state", "buy", "buy_failed", "buy_not_found",
-    "pass", "win", "doubles_bonus",
+    "turn_start",
+    "roll",
+    "reroll",
+    "card_activates",
+    "payout",
+    "payout_skip",
+    "factory_count",
+    "steal",
+    "steal_activate",
+    "steal_target",
+    "steal_no_target",
+    "steal_skip",
+    "collect",
+    "bc_activate",
+    "bc_bot_payout",
+    "bc_swap",
+    "bc_skip",
+    "bank_status",
+    "deck_state",
+    "buy",
+    "buy_failed",
+    "buy_not_found",
+    "pass",
+    "win",
+    "doubles_bonus",
 ]
 
 
 @dataclass
 class Event:
     """A discrete game occurrence passed from logic to a Renderer."""
+
     type: EventType
-    player: str = ""        # primary player name
-    card: str = ""          # card name
-    target: str = ""        # target player name (steals, swaps)
-    value: int = 0          # die value, payout amount, or cost
+    player: str = ""  # primary player name
+    card: str = ""  # card name
+    target: str = ""  # target player name (steals, swaps)
+    value: int = 0  # die value, payout amount, or cost
     is_doubles: bool = False
-    card_type: int = 0      # category int for factory_count events
-    message: str = ""       # pre-formatted text (deck_state)
-    remaining_bank: int = 0 # player's bank after a buy or failed buy
-    target_card: str = ""   # the target player's card name (bc_swap: the card taken)
+    card_type: int = 0  # category int for factory_count events
+    message: str = ""  # pre-formatted text (deck_state)
+    remaining_bank: int = 0  # player's bank after a buy or failed buy
+    target_card: str = ""  # the target player's card name (bc_swap: the card taken)
 
 
 # ── Turn flow ────────────────────────────────────────────────────────────────
+
 
 def event_turn_start(player: str) -> Event:
     """A player's turn begins. player → ``player``."""
@@ -86,6 +107,7 @@ def event_deck_state(player: str, text: str) -> Event:
 
 # ── Card activation and income ───────────────────────────────────────────────
 
+
 def event_card_activates(owner: str, card: str, roll: int) -> Event:
     """One of owner's cards matches the roll. owner → ``player``, roll → ``value``."""
     return Event(type="card_activates", player=owner, card=card, value=roll)
@@ -107,6 +129,7 @@ def event_factory_count(owner: str, category: int, count: int) -> Event:
 
 
 # ── Taking coins from other players ──────────────────────────────────────────
+
 
 def event_steal(thief: str, victim: str, card: str, amount: int) -> Event:
     """thief's card takes amount coins from victim (red cards, TV Station).
@@ -146,6 +169,7 @@ def event_collect(collector: str, payer: str, card: str, amount: int) -> Event:
 
 # ── Business Center ──────────────────────────────────────────────────────────
 
+
 def event_bc_activate(owner: str) -> Event:
     """owner's Business Center activates. owner → ``player``."""
     return Event(type="bc_activate", player=owner)
@@ -170,6 +194,7 @@ def event_bc_skip() -> Event:
 
 
 # ── Buying ───────────────────────────────────────────────────────────────────
+
 
 def event_buy(buyer: str, card: str, cost: int, remaining: int) -> Event:
     """buyer pays cost for card. buyer → ``player``, cost → ``value``, remaining → ``remaining_bank``."""

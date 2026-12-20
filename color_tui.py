@@ -33,6 +33,7 @@ T = TypeVar("T")
 
 # ── Widgets ───────────────────────────────────────────────────────────────────
 
+
 class MarketPanel(Static):
     """Top strip listing available market cards and their quantities."""
 
@@ -114,18 +115,30 @@ _PLACEHOLDER_MARKET = (
 )
 
 _PLACEHOLDER_PLAYERS = [
-    ("Alice", 12,
-     " 1│[blue]█[/blue]\n 2│[blue]█[/blue] [green]██[/green]\n 3│[green]██[/green]\n"
-     " 4│·\n 5│·\n 6│[magenta]█[/magenta]\n 7│·\n 8│·\n 9│·\n10│·\n11│·\n12│·",
-     "[#FF8700]●[/#FF8700] [dim]○[/dim] [dim]○[/dim] [dim]○[/dim]", True),
-    ("Bob",    5,
-     " 1│[blue]█[/blue]\n 2│[green]█[/green]\n 3│[green]█[/green]\n"
-     " 4│·\n 5│·\n 6│·\n 7│·\n 8│·\n 9│·\n10│·\n11│·\n12│·",
-     "[dim]○[/dim] [dim]○[/dim] [dim]○[/dim] [dim]○[/dim]", False),
-    ("Carol",  0,
-     " 1│[blue]█[/blue]\n 2│[green]█[/green]\n 3│[green]█[/green]\n"
-     " 4│·\n 5│·\n 6│·\n 7│·\n 8│·\n 9│·\n10│·\n11│·\n12│·",
-     "[dim]○[/dim] [dim]○[/dim] [dim]○[/dim] [dim]○[/dim]", False),
+    (
+        "Alice",
+        12,
+        " 1│[blue]█[/blue]\n 2│[blue]█[/blue] [green]██[/green]\n 3│[green]██[/green]\n"
+        " 4│·\n 5│·\n 6│[magenta]█[/magenta]\n 7│·\n 8│·\n 9│·\n10│·\n11│·\n12│·",
+        "[#FF8700]●[/#FF8700] [dim]○[/dim] [dim]○[/dim] [dim]○[/dim]",
+        True,
+    ),
+    (
+        "Bob",
+        5,
+        " 1│[blue]█[/blue]\n 2│[green]█[/green]\n 3│[green]█[/green]\n"
+        " 4│·\n 5│·\n 6│·\n 7│·\n 8│·\n 9│·\n10│·\n11│·\n12│·",
+        "[dim]○[/dim] [dim]○[/dim] [dim]○[/dim] [dim]○[/dim]",
+        False,
+    ),
+    (
+        "Carol",
+        0,
+        " 1│[blue]█[/blue]\n 2│[green]█[/green]\n 3│[green]█[/green]\n"
+        " 4│·\n 5│·\n 6│·\n 7│·\n 8│·\n 9│·\n10│·\n11│·\n12│·",
+        "[dim]○[/dim] [dim]○[/dim] [dim]○[/dim] [dim]○[/dim]",
+        False,
+    ),
 ]
 
 _PLACEHOLDER_EVENTS = [
@@ -139,6 +152,7 @@ _PLACEHOLDER_IO = "[1] Buy a card   [2] Pass   [3] Show available cards"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _player_markup(name: str, coins: int, cards: str, landmarks: str, active: bool) -> str:
     marker = "▶" if active else " "
     return f"{marker} {name}\n  {coins} coins\n{cards}\n{landmarks}"
@@ -150,9 +164,9 @@ def _cards_markup(player: object) -> str:
     lines: list[str] = []
     for face in range(1, 13):
         cards_on_face = [c for c in deck if face in getattr(c, "hitsOn", [])]
-        blues   = sum(1 for c in cards_on_face if isinstance(c, Blue))
-        greens  = sum(1 for c in cards_on_face if isinstance(c, Green))
-        reds    = sum(1 for c in cards_on_face if isinstance(c, Red))
+        blues = sum(1 for c in cards_on_face if isinstance(c, Blue))
+        greens = sum(1 for c in cards_on_face if isinstance(c, Green))
+        reds = sum(1 for c in cards_on_face if isinstance(c, Red))
         purples = sum(1 for c in cards_on_face if isinstance(c, (Stadium, TVStation, BusinessCenter)))
         parts: list[str] = []
         if blues:
@@ -171,10 +185,10 @@ def _cards_markup(player: object) -> str:
 def _landmarks_markup(player: object) -> str:
     """Produce ● ○ symbols for each of the four landmark slots."""
     flags = [
-        player.hasTrainStation,    # type: ignore[attr-defined]
-        player.hasShoppingMall,    # type: ignore[attr-defined]
-        player.hasAmusementPark,   # type: ignore[attr-defined]
-        player.hasRadioTower,      # type: ignore[attr-defined]
+        player.hasTrainStation,  # type: ignore[attr-defined]
+        player.hasShoppingMall,  # type: ignore[attr-defined]
+        player.hasAmusementPark,  # type: ignore[attr-defined]
+        player.hasRadioTower,  # type: ignore[attr-defined]
     ]
     return " ".join("[#FF8700]●[/#FF8700]" if f else "[dim]○[/dim]" for f in flags)
 
@@ -221,11 +235,7 @@ def _market_markup(game: Game) -> str:
     col_face_w: list[int] = []
     col_cost_w: list[int] = []
     for c in range(n_cols):
-        col_cards = [
-            card_lookup[n]
-            for n in sorted_names[c * n_rows:(c + 1) * n_rows]
-            if n in card_lookup
-        ]
+        col_cards = [card_lookup[n] for n in sorted_names[c * n_rows : (c + 1) * n_rows] if n in card_lookup]
         col_face_w.append(max((len(_face_str(card)) for card in col_cards), default=1))
         col_cost_w.append(max((len(str(card.cost)) for card in col_cards), default=1))  # type: ignore[attr-defined]
 
@@ -260,23 +270,16 @@ def _market_markup(game: Game) -> str:
         if affordable:
             filled = f"[{color}]{'▓' * qty}[/{color}]" if qty > 0 else ""
             empty = "░" * (6 - qty)
-            cells.append(
-                f"[{color}]{face_str:>{fw}s}[/{color}] {name_str} {filled}{empty} ${cost:>{cw}d}"
-            )
+            cells.append(f"[{color}]{face_str:>{fw}s}[/{color}] {name_str} {filled}{empty} ${cost:>{cw}d}")
         else:
             filled = "▓" * qty if qty > 0 else ""
             empty = "░" * (6 - qty)
-            cells.append(
-                f"[dim]{face_str:>{fw}s} {name_str} {filled}{empty} ${cost:>{cw}d}[/dim]"
-            )
+            cells.append(f"[dim]{face_str:>{fw}s} {name_str} {filled}{empty} ${cost:>{cw}d}[/dim]")
 
     blank = " " * _CELL_WIDTH
     rows: list[str] = []
     for r in range(n_rows):
-        row_cells = [
-            cells[c * n_rows + r] if c * n_rows + r < len(cells) else blank
-            for c in range(n_cols)
-        ]
+        row_cells = [cells[c * n_rows + r] if c * n_rows + r < len(cells) else blank for c in range(n_cols)]
         rows.append(" │ ".join(row_cells))
 
     return "Market\n" + "\n".join(rows)
@@ -321,11 +324,9 @@ def _event_to_str(event: Event) -> str | None:
     if t == "bc_skip":
         return "Business Center doesn't activate (not die roller's turn)."
     if t == "buy":
-        return (f"{event.player} bought {event.card} for {event.value} coins, "
-                f"and now has {event.remaining_bank} coins.")
+        return f"{event.player} bought {event.card} for {event.value} coins, and now has {event.remaining_bank} coins."
     if t == "buy_failed":
-        return (f"Sorry: {event.card} costs {event.value} "
-                f"and {event.player} only has {event.remaining_bank}.")
+        return f"Sorry: {event.card} costs {event.value} and {event.player} only has {event.remaining_bank}."
     if t == "buy_not_found":
         return f"Sorry: we don't have anything called '{event.card}'."
     if t == "pass":
@@ -339,6 +340,7 @@ def _event_to_str(event: Event) -> str | None:
 
 # ── App ───────────────────────────────────────────────────────────────────────
 
+
 class HarmonicTookApp(App):
     """Full-screen Harmonic Took TUI."""
 
@@ -350,8 +352,7 @@ class HarmonicTookApp(App):
     #bottom-area { height: 1fr; }
     """
 
-    def __init__(self, make_game: Callable[[HumanInput], Game] | None = None,
-                 autoplay: bool = True) -> None:
+    def __init__(self, make_game: Callable[[HumanInput], Game] | None = None, autoplay: bool = True) -> None:
         """Build the app, its ColorTUIDisplay, and (if make_game is given) the game.
 
         make_game receives the app's display as the prompter for human players and
@@ -361,7 +362,7 @@ class HarmonicTookApp(App):
         super().__init__()
         self._answer_ready = threading.Event()
         self._answer: object = None
-        self._prompt_mode: str | None = None   # "pick_one" | "confirm" | None
+        self._prompt_mode: str | None = None  # "pick_one" | "confirm" | None
         self._confirm_default: bool | None = None  # answer for Enter in confirm mode, if any
         self._prompt_options: list = []
         self._key_buffer: str = ""
@@ -419,12 +420,15 @@ class HarmonicTookApp(App):
         for panel, player in zip(self.query(PlayerPanel), game.players):
             is_active = player is active_player
             state = game.get_player_state(player)
-            panel.update(_player_markup(
-                state["name"], state["bank"],
-                _cards_markup(player),
-                _landmarks_markup(player),
-                active=is_active,
-            ))
+            panel.update(
+                _player_markup(
+                    state["name"],
+                    state["bank"],
+                    _cards_markup(player),
+                    _landmarks_markup(player),
+                    active=is_active,
+                )
+            )
             panel.set_class(is_active, "active")
             panel.set_class(not is_active, "inactive")
 
@@ -446,7 +450,7 @@ class HarmonicTookApp(App):
                     self.call_from_thread(self.query_one(EventLog).clear)
                     self.call_from_thread(self.update_state, game)
                 else:
-                    self.new_match_requested = (choice == "New Match")
+                    self.new_match_requested = choice == "New Match"
                     self.call_from_thread(self.action_quit)
                     return
         except Exception:  # noqa: BLE001
@@ -532,9 +536,7 @@ class HarmonicTookApp(App):
     def _refresh_io_panel(self) -> None:
         """Redraw the IOPanel with cursor first so it is never scrolled off-screen."""
         if self._prompt_mode == "pick_one":
-            self._last_prompt = self._format_prompt_options(
-                self._prompt_options, self._prompt_formatter
-            )
+            self._last_prompt = self._format_prompt_options(self._prompt_options, self._prompt_formatter)
         panel = self.query_one(IOPanel)
         panel.update(f"> {self._key_buffer}_\n{self._last_prompt}")
         panel.scroll_home(animate=False)
@@ -564,6 +566,7 @@ class HarmonicTookApp(App):
     @staticmethod
     def _arrange_labels(labels: list[str], max_width: int, max_cols: int = 2) -> str:
         """Lay out labels in the widest column count that fits within max_width."""
+
         def _truncate(text: str, width: int) -> str:
             if width <= 0:
                 return ""
@@ -571,7 +574,7 @@ class HarmonicTookApp(App):
                 return text
             if width <= 3:
                 return text[:width]
-            return text[:width - 3] + "..."
+            return text[: width - 3] + "..."
 
         if not labels:
             return ""
@@ -581,7 +584,7 @@ class HarmonicTookApp(App):
             n_rows = (len(labels) + n_cols - 1) // n_cols
             per_col_budget = max(8, (max_width - sep * (n_cols - 1)) // n_cols)
             cols = [
-                [_truncate(cell, per_col_budget) for cell in labels[c * n_rows:(c + 1) * n_rows]]
+                [_truncate(cell, per_col_budget) for cell in labels[c * n_rows : (c + 1) * n_rows]]
                 for c in range(n_cols)
             ]
             col_widths = [max((len(cell) for cell in col), default=0) for col in cols]
@@ -644,6 +647,7 @@ class HarmonicTookApp(App):
 
 # ── ColorTUIDisplay ───────────────────────────────────────────────────────────
 
+
 class TUIBridge(Protocol):
     """What ColorTUIDisplay needs from the full-screen app. HarmonicTookApp implements it.
 
@@ -683,8 +687,7 @@ class ColorTUIDisplay(Renderer, HumanInput):
     def show_state(self, game: Game) -> None:
         self._bridge.render_state(game)
 
-    def pick_one(self, options: list[T], prompt: str = "Your selection: ",
-                 formatter: Callable[[T], str] = str) -> T:
+    def pick_one(self, options: list[T], prompt: str = "Your selection: ", formatter: Callable[[T], str] = str) -> T:
         """Show a numbered menu and block until the player picks; must run on a worker thread."""
         return self._bridge.ask_pick_one(options, formatter)
 

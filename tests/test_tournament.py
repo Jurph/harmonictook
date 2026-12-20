@@ -44,13 +44,11 @@ class TestSeededTables(unittest.TestCase):
     def test_two_players_higher_rated_sits_last(self):
         """In a pair table, the higher-rated player is at index 1 (last turn)."""
         strong = _tp("Strong", rating=1700.0)
-        weak   = _tp("Weak",   rating=1300.0)
+        weak = _tp("Weak", rating=1300.0)
         tables = _seeded_tables([weak, strong], table_size=2)
         self.assertEqual(len(tables), 1)
-        self.assertEqual(tables[0][0].label, "Weak",
-            "Lower-rated player should sit first (index 0)")
-        self.assertEqual(tables[0][1].label, "Strong",
-            "Higher-rated player should sit last (index 1)")
+        self.assertEqual(tables[0][0].label, "Weak", "Lower-rated player should sit first (index 0)")
+        self.assertEqual(tables[0][1].label, "Strong", "Higher-rated player should sit last (index 1)")
 
     def test_six_players_form_three_pair_tables(self):
         """6 players at table_size=2 → exactly 3 tables."""
@@ -66,8 +64,7 @@ class TestSeededTables(unittest.TestCase):
         players = [_tp(f"P{r}", rating=float(r)) for r in ratings]
         tables = _seeded_tables(players, table_size=2)
         top_table_labels = {t.label for t in tables[0]}
-        self.assertEqual(top_table_labels, {"P1900", "P1800"},
-            "Top two seeds must share the first table")
+        self.assertEqual(top_table_labels, {"P1900", "P1800"}, "Top two seeds must share the first table")
 
     def test_triple_tables_contain_three_players(self):
         """table_size=3 with 6 players → two tables of exactly 3."""
@@ -110,8 +107,9 @@ class TestStripedTables(unittest.TestCase):
         players = [_tp(f"R{r}", rating=float(r)) for r in ratings]
         tables = _striped_tables(players, table_size=4)
         top_table_ratings = {tp.rating for tp in tables[0]}
-        self.assertEqual(top_table_ratings, {12.0, 9.0, 6.0, 3.0},
-            "First striped table should contain interleaved top/bottom seeds")
+        self.assertEqual(
+            top_table_ratings, {12.0, 9.0, 6.0, 3.0}, "First striped table should contain interleaved top/bottom seeds"
+        )
 
     def test_highest_rated_in_each_table_sits_last(self):
         """In each striped table, the highest-rated player is at the last index."""
@@ -119,8 +117,7 @@ class TestStripedTables(unittest.TestCase):
         tables = _striped_tables(players, table_size=4)
         for table in tables:
             ratings = [tp.rating for tp in table]
-            self.assertEqual(ratings[-1], max(ratings),
-                "Highest-rated player must sit last in each striped table")
+            self.assertEqual(ratings[-1], max(ratings), "Highest-rated player must sit last in each striped table")
 
 
 class TestAvoidPairRepeats(unittest.TestCase):
@@ -144,8 +141,7 @@ class TestAvoidPairRepeats(unittest.TestCase):
         recent = {"A": {"B"}, "B": {"A"}, "C": set(), "D": set()}
         result = _avoid_pair_repeats(tables, recent)
         labels = [{t.label for t in table} for table in result]
-        self.assertNotEqual(labels[0], {"A", "B"},
-            "A and B must be split into different tables after deconflict")
+        self.assertNotEqual(labels[0], {"A", "B"}, "A and B must be split into different tables after deconflict")
 
     def test_no_swap_when_alternative_also_conflicts(self):
         """If the proposed swap would also be a rematch, no swap occurs."""

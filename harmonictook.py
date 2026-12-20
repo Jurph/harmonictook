@@ -45,20 +45,22 @@ from events import (
 @dataclass
 class PlayerSnapshot:
     """A lightweight snapshot of one player's state captured after a turn."""
+
     name: str
     bank: int
-    landmarks: int      # count of completed landmark buildings (0–4)
-    cards: int          # non-landmark cards in deck (engine size)
+    landmarks: int  # count of completed landmark buildings (0–4)
+    cards: int  # non-landmark cards in deck (engine size)
 
 
 @dataclass
 class GameState:
     """A snapshot of the full game state after one completed turn."""
+
     turn_number: int
     active_player: str
-    roll: int | None            # final die result for this turn (post-reroll if any)
+    roll: int | None  # final die result for this turn (post-reroll if any)
     players: list[PlayerSnapshot]
-    events: list[Event]         # full event log for this turn
+    events: list[Event]  # full event log for this turn
 
 
 class Player:
@@ -67,7 +69,7 @@ class Player:
     def __init__(self, name: str = "Player"):
         self.name = name
         self.isrollingdice = False
-        self.bank = 3                  # Everyone starts with 3 coins
+        self.bank = 3  # Everyone starts with 3 coins
         self.deck = PlayerDeck(self)
         self.hasTrainStation = False
         self.hasShoppingMall = False
@@ -93,10 +95,10 @@ class Player:
         isDoubles = False
         dice = self.chooseDice(players)
         if dice == 1:
-            return random.randint(1,6), False
+            return random.randint(1, 6), False
         elif dice == 2:
-            a = random.randint(1,6)
-            b = random.randint(1,6)
+            a = random.randint(1, 6)
+            b = random.randint(1, 6)
             if a == b:
                 isDoubles = True
             else:
@@ -204,6 +206,7 @@ class Player:
         self.deck.remove(card)
         otherPlayer.deck.append(card)
 
+
 class Human(Player):
     """Interactive player subclass that delegates all decisions to self.prompter.
 
@@ -229,9 +232,9 @@ class Human(Player):
         while True:
             choice = d.pick_one(actions, prompt="Your action: ")
             if choice == "Buy a card":
-                return 'buy'
+                return "buy"
             elif choice == "Pass":
-                return 'pass'
+                return "pass"
             elif choice == "Show available cards":
                 d.show_info(f"\n-=-= Available Cards =-=-\n{deck_to_string(availableCards)}")
 
@@ -240,9 +243,11 @@ class Human(Player):
         if not options:
             self.prompter.show_info("Oh no - no valid purchase options this turn.")
             return None
+
         def _card_label(c: Card) -> str:
             rolls = "—" if c.hitsOn == [99] else ", ".join(str(r) for r in c.hitsOn)
             return f"{c.name:<25} {c.cost:>3}   [{rolls:<10}]  {c.describe()}"
+
         self.prompter.show_info("  -=-= Buy a Card =-=-")
         card = self.prompter.pick_one(options, prompt="Your selection: ", formatter=_card_label)
         return card.name
@@ -288,12 +293,11 @@ class Human(Player):
         if not self.prompter.confirm("Do you want to swap cards? ([Y]es / [N]o) "):
             return None
         self.prompter.show_info("Choose your card to give away:")
-        card_to_give = self.prompter.pick_one(
-            my_swappable, formatter=lambda c: c.name)
+        card_to_give = self.prompter.pick_one(my_swappable, formatter=lambda c: c.name)
         self.prompter.show_info(f"Choose {target.name}'s card to take:")
-        card_to_take = self.prompter.pick_one(
-            their_swappable, formatter=lambda c: c.name)
+        card_to_take = self.prompter.pick_one(their_swappable, formatter=lambda c: c.name)
         return (card_to_give, card_to_take)
+
 
 class Bot(Player):
     """Simple automated player that buys affordable cards at random.
@@ -304,9 +308,34 @@ class Bot(Player):
     """
 
     NAME_OPTIONS: list[str] = [
-        "Marvin", "Bender", "Gort", "Robbie", "Ash", "Bishop", "David", "Roy", "Pris",
-        "Ava", "Sonny", "Chappie", "Baymax", "Sharon", "D'Anna", "Tory", "Ellen", "Leoben", "Simon", "Cavil", "Galen",
-        "Dolores", "Bernard", "Maeve", "Charlotte", "Rachael", "Leon", "Zhora",
+        "Marvin",
+        "Bender",
+        "Gort",
+        "Robbie",
+        "Ash",
+        "Bishop",
+        "David",
+        "Roy",
+        "Pris",
+        "Ava",
+        "Sonny",
+        "Chappie",
+        "Baymax",
+        "Sharon",
+        "D'Anna",
+        "Tory",
+        "Ellen",
+        "Leoben",
+        "Simon",
+        "Cavil",
+        "Galen",
+        "Dolores",
+        "Bernard",
+        "Maeve",
+        "Charlotte",
+        "Rachael",
+        "Leon",
+        "Zhora",
     ]
 
     def __init__(self, name: str = "") -> None:
@@ -317,8 +346,8 @@ class Bot(Player):
     def chooseAction(self, availableCards: Store) -> str:
         """Return 'buy' if any affordable card is available, otherwise 'pass'."""
         if availableCards.names(maxcost=self.bank):
-            return 'buy'
-        return 'pass'
+            return "buy"
+        return "pass"
 
     def chooseCard(self, options: list[Card], game: Game | None = None) -> str | None:
         """Return a randomly selected card name, or None if the list is empty."""
@@ -386,17 +415,17 @@ class Card:
     cost: int
     payout: int
     hitsOn: list[int]
-    owner: Player | None = None      # set when a player buys the card
+    owner: Player | None = None  # set when a player buys the card
     category: int | None = None
-    multiplies: int | None = None    # Green factory cards: the category they count
+    multiplies: int | None = None  # Green factory cards: the category they count
 
     def __init__(self):
         self.name = ""
         self.cost = 0
         self.payout = 0
         self.hitsOn = [0]
-        self.owner = None       # Cards start with no owner
-        self.category = None    # Categories from the list below
+        self.owner = None  # Cards start with no owner
+        self.category = None  # Categories from the list below
         self.multiplies = None  # Also categories
 
     def describe(self) -> str:
@@ -413,9 +442,9 @@ class Card:
     def sortvalue(self) -> float:
         """Return a float used for stable deck ordering: mean hitsOn, then cost, then name."""
         value = 0.000
-        value += sum(self.hitsOn) / len(self.hitsOn)   # Sort by mean hit value
-        value += self.cost/100                  # Then by cost
-        value += ord(str(self.name)[0])/255     # Then by pseudo-alphabetical
+        value += sum(self.hitsOn) / len(self.hitsOn)  # Sort by mean hit value
+        value += self.cost / 100  # Then by cost
+        value += ord(str(self.name)[0]) / 255  # Then by pseudo-alphabetical
         return value
 
     def __eq__(self, other: object) -> bool:
@@ -432,7 +461,7 @@ class Card:
         return hash((self.name, self.category, self.cost))
 
     def __str__(self) -> str:
-        categories = {1:"|🌽|", 2:"|🐄|", 3:"|🏪|", 4:"|☕|", 5:"|⚙️| ", 6:"|🏭|", 7:"|🗼|", 8:"|🍎|"}
+        categories = {1: "|🌽|", 2: "|🐄|", 3: "|🏪|", 4: "|☕|", 5: "|⚙️| ", 6: "|🏭|", 7: "|🗼|", 8: "|🍎|"}
         # WARNING: In Unicode, the "gear" emoji is decorated with U+FE0F, an invisible zero-space
         # codepoint. Its full name is 'U+2699 U+FE0F'. Calls to format() double-count it when
         # trying to do fixed width. Adding a space for padding and telling format() to display it
@@ -440,6 +469,7 @@ class Card:
         icon = categories.get(self.category, "") if self.category is not None else ""
         cardstring = f"{str(self.hitsOn):7} {icon:3} : {self.name:16}"
         return cardstring
+
 
 class Green(Card):
     """Green card: pays the bank → die-roller on their own turn; optionally multiplies by category count."""
@@ -452,8 +482,7 @@ class Green(Card):
         self.multiplies = multiplies
         self.hitsOn = hitsOn
 
-    _category_names = {1: "Grain", 2: "Ranch", 3: "Bakery", 4: "Café",
-                       5: "Gear", 6: "Factory", 7: "Major", 8: "Fruit"}
+    _category_names = {1: "Grain", 2: "Ranch", 3: "Bakery", 4: "Café", 5: "Gear", 6: "Factory", 7: "Major", 8: "Fruit"}
 
     def describe(self) -> str:
         """Describe this Green card's effect; factory cards name the category they multiply."""
@@ -488,6 +517,7 @@ class Green(Card):
             events.append(event_payout_skip(owner.name, self.name))
         return events
 
+
 class Red(Card):
     """Red card: steals coins from the die-roller and gives them to the card owner."""
 
@@ -516,6 +546,7 @@ class Red(Card):
         owner.deposit(payout)
         return [event_steal(owner.name, dieroller.name, self.name, payout)]
 
+
 class Blue(Card):
     """Blue card: pays the bank → card owner regardless of who rolled the dice."""
 
@@ -535,6 +566,7 @@ class Blue(Card):
         owner = self.holder
         owner.deposit(self.payout)
         return [event_payout(owner.name, self.name, self.payout)]
+
 
 class Stadium(Card):
     """Purple card: on a 6, collects 2 coins from every player for the die-roller."""
@@ -561,6 +593,7 @@ class Stadium(Card):
             dieroller.deposit(payment)
             events.append(event_collect(dieroller.name, person.name, self.name, payment))
         return events
+
 
 class TVStation(Card):
     """Purple card: on a 6, lets the owner steal 5 coins from a chosen target player."""
@@ -595,6 +628,7 @@ class TVStation(Card):
             events.append(event_steal_skip())
         return events
 
+
 class BusinessCenter(Card):
     """Purple card: on a 6, lets the owner swap a card with another player."""
 
@@ -619,9 +653,7 @@ class BusinessCenter(Card):
             if target and len(target.deck.deck) > 0:
                 my_cards = [c for c in dieroller.deck.deck if not isinstance(c, UpgradeCard)]
                 their_cards = [c for c in target.deck.deck if not isinstance(c, UpgradeCard)]
-                swap_result = dieroller.chooseBusinessCenterSwap(
-                    target, my_cards, their_cards
-                )
+                swap_result = dieroller.chooseBusinessCenterSwap(target, my_cards, their_cards)
                 if swap_result:
                     card_to_give, card_to_take = swap_result
                     dieroller.swap(card_to_give, target, card_to_take)
@@ -636,14 +668,15 @@ class BusinessCenter(Card):
             events.append(event_bc_skip())
         return events
 
+
 class UpgradeCard(Card):
     """Orange landmark card that grants a permanent ability when purchased."""
 
     orangeCards = {
-        "Train Station" : [4, 7, "hasTrainStation"],
-        "Shopping Mall" : [10, 7, "hasShoppingMall"],
-        "Amusement Park" : [16, 7, "hasAmusementPark"],
-        "Radio Tower" : [22, 7, "hasRadioTower"]
+        "Train Station": [4, 7, "hasTrainStation"],
+        "Shopping Mall": [10, 7, "hasShoppingMall"],
+        "Amusement Park": [16, 7, "hasAmusementPark"],
+        "Radio Tower": [22, 7, "hasRadioTower"],
     }
 
     def __init__(self, name: str):
@@ -652,13 +685,15 @@ class UpgradeCard(Card):
         self.cost = self.orangeCards[name][0]
         self.category = self.orangeCards[name][1]
         self.owner = None
-        self.hitsOn = [99]  # For sorting purposes these cards should be listed last among a player's assets, with a number that can never be rolled
+        self.hitsOn = [
+            99
+        ]  # For sorting purposes these cards should be listed last among a player's assets, with a number that can never be rolled
 
     _descriptions = {
-        "Train Station":  "Roll 1 or 2 dice on your turn",
-        "Shopping Mall":  "+1 coin from Cafes, Restaurants, and Convenience Stores",
+        "Train Station": "Roll 1 or 2 dice on your turn",
+        "Shopping Mall": "+1 coin from Cafes, Restaurants, and Convenience Stores",
         "Amusement Park": "Roll doubles -> take an extra turn",
-        "Radio Tower":    "Once per turn, reroll your dice",
+        "Radio Tower": "Once per turn, reroll your dice",
     }
 
     def describe(self) -> str:
@@ -668,6 +703,7 @@ class UpgradeCard(Card):
     def bestowPower(self) -> None:
         """Set the corresponding boolean flag on the owner to activate this upgrade's ability."""
         setattr(self.owner, self.orangeCards[self.name][2], True)
+
 
 # "Stores" are wrappers for a deck[] list and a few functions; decks hold Card objects
 class Store:
@@ -708,14 +744,15 @@ class Store:
         self.deck.remove(card)
         self.deck.sort()
 
+
 class PlayerDeck(Store):
     """A player's personal card collection; pre-loaded with Wheat Field and Bakery."""
 
     def __init__(self, owner: Player):
         self.deck = []
         self.owner = owner
-        self.deck.append(Blue("Wheat Field",1,1,1,[1]))
-        self.deck.append(Green("Bakery",3,1,1,[2,3]))
+        self.deck.append(Blue("Wheat Field", 1, 1, 1, [1]))
+        self.deck.append(Green("Bakery", 3, 1, 1, [2, 3]))
         for card in self.deck:
             card.owner = self.owner
 
@@ -728,6 +765,7 @@ class PlayerDeck(Store):
                 decktext += str(card)
         return decktext
 
+
 class TableDeck(Store):
     """The shared market; populated with six copies of each standard card plus one of each purple card."""
 
@@ -735,24 +773,25 @@ class TableDeck(Store):
         # Build unsorted and sort once: Store.append re-sorts on every call. The sort is
         # stable, so the result matches appending one card at a time.
         self.deck = []
-        for _ in range(0,6):
+        for _ in range(0, 6):
             # Add six of every card: Name, category, cost, payout, hitsOn[], and optionally, what it multiplies
-            self.deck.append(Blue("Wheat Field",1,1,1,[1]))
-            self.deck.append(Blue("Ranch",2,1,1,[2]))
-            self.deck.append(Green("Bakery",3,1,1,[2,3]))
-            self.deck.append(Red("Cafe",4,2,1,[3]))
-            self.deck.append(Green("Convenience Store",3,2,3,[4]))
-            self.deck.append(Blue("Forest",5,3,1,[5]))
-            self.deck.append(Green("Cheese Factory",6,5,3,[7],2))
-            self.deck.append(Green("Furniture Factory",6,3,3,[8],5))
-            self.deck.append(Blue("Mine",5,6,5,[9]))
-            self.deck.append(Red("Family Restaurant",4,3,2,[9,10]))
-            self.deck.append(Blue("Apple Orchard",1,3,3,[10]))
-            self.deck.append(Green("Farmer's Market",8,2,2,[11,12],1))
+            self.deck.append(Blue("Wheat Field", 1, 1, 1, [1]))
+            self.deck.append(Blue("Ranch", 2, 1, 1, [2]))
+            self.deck.append(Green("Bakery", 3, 1, 1, [2, 3]))
+            self.deck.append(Red("Cafe", 4, 2, 1, [3]))
+            self.deck.append(Green("Convenience Store", 3, 2, 3, [4]))
+            self.deck.append(Blue("Forest", 5, 3, 1, [5]))
+            self.deck.append(Green("Cheese Factory", 6, 5, 3, [7], 2))
+            self.deck.append(Green("Furniture Factory", 6, 3, 3, [8], 5))
+            self.deck.append(Blue("Mine", 5, 6, 5, [9]))
+            self.deck.append(Red("Family Restaurant", 4, 3, 2, [9, 10]))
+            self.deck.append(Blue("Apple Orchard", 1, 3, 3, [10]))
+            self.deck.append(Green("Farmer's Market", 8, 2, 2, [11, 12], 1))
         self.deck.append(TVStation())
         self.deck.append(BusinessCenter())
         self.deck.append(Stadium())
         self.deck.sort()
+
 
 # The UniqueDeck will replenish the TableDeck so players are only
 # ever offered one copy of cards they can't buy twice
@@ -761,7 +800,7 @@ class UniqueDeck(Store):
 
     def __init__(self, players: list):
         self.deck = []
-        for _ in range(0, len(players)+1):
+        for _ in range(0, len(players) + 1):
             self.append(TVStation())
             self.append(BusinessCenter())
             self.append(Stadium())
@@ -770,6 +809,7 @@ class UniqueDeck(Store):
             self.append(UpgradeCard("Amusement Park"))
             self.append(UpgradeCard("Radio Tower"))
         self.deck.sort()
+
 
 # ==== Define top-level game functions ====
 SeatKind = Literal["human", "hard", "medium", "easy", "surprise"]
@@ -781,6 +821,7 @@ class Seat:
 
     A blank name means automatic: humans become PlayerN, bots pick their own.
     """
+
     kind: SeatKind
     name: str = ""
 
@@ -820,8 +861,13 @@ def ask_roster(setup: TextInput) -> list[Seat]:
     return seats
 
 
-def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
-               prompter: HumanInput | None = None, roster: list[Seat] | None = None) -> list[Player]:
+def setPlayers(
+    players: int | None = None,
+    bots: int = 0,
+    humans: int = 0,
+    prompter: HumanInput | None = None,
+    roster: list[Seat] | None = None,
+) -> list[Player]:
     """Build and return the player list from a roster, explicit counts, or an integer of bots.
 
     Never asks anything: interactive setup is ask_roster(), run by the launcher.
@@ -840,6 +886,7 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
         MarathonBot,
         ThoughtfulBot,
     )
+
     playerlist = []
     if roster is not None:
         if not 2 <= len(roster) <= 4:
@@ -856,8 +903,9 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
             elif seat.kind == "easy":
                 cls = random.choices([CoverageBot, Bot], weights=[75, 25])[0]
             else:  # surprise
-                cls = random.choice([ThoughtfulBot, MarathonBot, ImpatientBot,
-                                     EVBot, CoverageBot, FromageBot, KinematicBot])
+                cls = random.choice(
+                    [ThoughtfulBot, MarathonBot, ImpatientBot, EVBot, CoverageBot, FromageBot, KinematicBot]
+                )
             playerlist.append(cls(name=seat.name))
         return playerlist
     if bots > 0 or humans > 0:
@@ -878,10 +926,11 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
     else:
         raise ValueError(f"Unexpected type for `players` in call to setPlayers(): {type(players)}")
 
-    if players >=2 and players <= 4:
+    if players >= 2 and players <= 4:
         for num in range(players):
             playerlist.append(Bot(name=str("Robo" + str(num))))
     return playerlist
+
 
 def deck_to_string(deckObject: Store) -> str:
     """Return a formatted frequency table for the given Store's cards as a string."""
@@ -930,8 +979,7 @@ class HumanInput(ABC):
     """
 
     @abstractmethod
-    def pick_one(self, options: list[T], prompt: str = "Your selection: ",
-                 formatter: Callable[[T], str] = str) -> T:
+    def pick_one(self, options: list[T], prompt: str = "Your selection: ", formatter: Callable[[T], str] = str) -> T:
         """Present options to the user and return the chosen item.
 
         formatter(item) is called to produce the display string for each option.
@@ -981,8 +1029,10 @@ class PlainTextDisplay(Renderer, TextInput):
         for player in game.players:
             marker = "→" if player is game.get_current_player() else " "
             state = game.get_player_state(player)
-            print(f"{marker} {state['name']}: {state['bank']} coins, "
-                  f"{state['landmarks']}/4 landmarks, {state['cards']} cards")
+            print(
+                f"{marker} {state['name']}: {state['bank']} coins, "
+                f"{state['landmarks']}/4 landmarks, {state['cards']} cards"
+            )
         market = game.get_market_state()
         print("Market: " + ", ".join(f"{name}×{qty}" for name, qty in sorted(market.items())))
 
@@ -1026,7 +1076,9 @@ class PlainTextDisplay(Renderer, TextInput):
         elif t == "deck_state":
             print(event.message, end="")
         elif t == "buy":
-            print(f"{event.player} bought a {event.card} for {event.value} coins, and now has {event.remaining_bank} coins.")
+            print(
+                f"{event.player} bought a {event.card} for {event.value} coins, and now has {event.remaining_bank} coins."
+            )
         elif t == "buy_failed":
             print(f"Sorry: a {event.card} costs {event.value} and {event.player} only has {event.remaining_bank}.")
         elif t == "buy_not_found":
@@ -1038,8 +1090,7 @@ class PlainTextDisplay(Renderer, TextInput):
         elif t == "doubles_bonus":
             print(f"{event.player} rolled doubles and gets to go again!")
 
-    def pick_one(self, options: list[T], prompt: str = "Your selection: ",
-                 formatter: Callable[[T], str] = str) -> T:
+    def pick_one(self, options: list[T], prompt: str = "Your selection: ", formatter: Callable[[T], str] = str) -> T:
         """Numbered menu via stdin; returns the chosen item."""
         for i, item in enumerate(options, 1):
             print(f"[{i}] {formatter(item)}")
@@ -1103,8 +1154,14 @@ class RecordingDisplay(Renderer):
 class Game:
     """Encapsulates all state and logic for a single Machi Koro game."""
 
-    def __init__(self, players=None, bots: int = 0, humans: int = 0,
-                 prompter: HumanInput | None = None, roster: list[Seat] | None = None):
+    def __init__(
+        self,
+        players=None,
+        bots: int = 0,
+        humans: int = 0,
+        prompter: HumanInput | None = None,
+        roster: list[Seat] | None = None,
+    ):
         """Set up players, market, and reserve for a new game.
 
         Players come from a roster (see ask_roster), bot/human counts, or a bot count;
@@ -1145,12 +1202,14 @@ class Game:
 
     def get_player_state(self, player: Player) -> dict:
         """Return a display-friendly dict for one player: name, bank, landmarks count, cards count."""
-        landmarks = sum([
-            player.hasTrainStation,
-            player.hasShoppingMall,
-            player.hasAmusementPark,
-            player.hasRadioTower,
-        ])
+        landmarks = sum(
+            [
+                player.hasTrainStation,
+                player.hasShoppingMall,
+                player.hasAmusementPark,
+                player.hasRadioTower,
+            ]
+        )
         cards = sum(1 for c in player.deck.deck if not isinstance(c, UpgradeCard))
         return {
             "name": player.name,
@@ -1255,29 +1314,28 @@ class Game:
         display.show_state(self)
 
         action = player.chooseAction(self.market)
-        if action == 'buy':
+        if action == "buy":
             options = self.get_purchase_options()
             cardname = player.chooseCard(options, self)
             if cardname is not None:
                 for buy_event in player.buy(cardname, self.market):
                     emit(buy_event)
-        elif action == 'pass':
+        elif action == "pass":
             emit(event_pass(player.name))
 
         # Pause after a bot's buy/pass if the renderer is watched by a person (see Renderer.bot_turn_delay)
         if isinstance(player, Bot) and display.bot_turn_delay:
             time.sleep(display.bot_turn_delay)
 
-        self.history.append(GameState(
-            turn_number=self.turn_number,
-            active_player=player.name,
-            roll=self.last_roll,
-            players=[
-                PlayerSnapshot(**self.get_player_state(p))
-                for p in self.players
-            ],
-            events=events,
-        ))
+        self.history.append(
+            GameState(
+                turn_number=self.turn_number,
+                active_player=player.name,
+                roll=self.last_roll,
+                players=[PlayerSnapshot(**self.get_player_state(p)) for p in self.players],
+                events=events,
+            )
+        )
         self.turn_number += 1
         display.show_state(self)
         return events
@@ -1314,38 +1372,51 @@ class Game:
 def main():
     # CLI flags control player count only. Bot type selection is done interactively
     # in ask_roster(); adding per-bot-type flags here would duplicate that interface.
-    parser = argparse.ArgumentParser(description='The card game Machi Koro')
-    parser.add_argument('--bots', type=int, default=0, metavar='N', help='number of bot players (skips interactive setup)')
-    parser.add_argument('--humans', type=int, default=0, metavar='N', help='number of human players (skips interactive setup)')
-    parser.add_argument('--mode', choices=['text', 'color', 'gui'], default='text',
-                        help='display mode: text (default), color (full-screen Textual TUI), gui (not yet supported)')
-    parser.add_argument('--seed', type=int, default=None, metavar='N',
-                        help='random seed for reproducible dice and bot choices')
+    parser = argparse.ArgumentParser(description="The card game Machi Koro")
+    parser.add_argument(
+        "--bots", type=int, default=0, metavar="N", help="number of bot players (skips interactive setup)"
+    )
+    parser.add_argument(
+        "--humans", type=int, default=0, metavar="N", help="number of human players (skips interactive setup)"
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["text", "color", "gui"],
+        default="text",
+        help="display mode: text (default), color (full-screen Textual TUI), gui (not yet supported)",
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None, metavar="N", help="random seed for reproducible dice and bot choices"
+    )
     args = parser.parse_args()
     if args.bots < 0 or args.humans < 0:
         parser.error("--bots and --humans can't be negative")
     if (args.bots or args.humans) and not 2 <= args.bots + args.humans <= 4:
-        parser.error(f"need 2-4 players; got {args.bots + args.humans} "
-                     f"({args.humans} human, {args.bots} bot)")
+        parser.error(f"need 2-4 players; got {args.bots + args.humans} ({args.humans} human, {args.bots} bot)")
 
     if args.seed is not None:
         random.seed(args.seed)
 
-    if args.mode == 'color':
+    if args.mode == "color":
         try:
             from color_tui import HarmonicTookApp  # noqa: PLC0415
         except ImportError:
-            parser.error("--mode color requires the tui extra: pip install \"harmonictook[tui]\" (or pip install textual rich)")
+            parser.error(
+                '--mode color requires the tui extra: pip install "harmonictook[tui]" (or pip install textual rich)'
+            )
         # Setup questions are asked in plain text before the app takes over the terminal;
         # New Match quits the app and loops here to ask them again.
         while True:
             roster = None if args.bots or args.humans else ask_roster(PlainTextDisplay())
-            app = HarmonicTookApp(make_game=lambda prompter, roster=roster: Game(
-                bots=args.bots, humans=args.humans, roster=roster, prompter=prompter))
+            app = HarmonicTookApp(
+                make_game=lambda prompter, roster=roster: Game(
+                    bots=args.bots, humans=args.humans, roster=roster, prompter=prompter
+                )
+            )
             app.run()
             if not app.new_match_requested:
                 break
-    elif args.mode == 'gui':
+    elif args.mode == "gui":
         parser.error("--mode gui is not yet implemented")
     else:
         _MENU = ["New Match", "Rematch", "Quit"]
@@ -1369,5 +1440,6 @@ def main():
 
 if __name__ == "__main__":
     import sys
-    sys.modules['harmonictook'] = sys.modules['__main__']
+
+    sys.modules["harmonictook"] = sys.modules["__main__"]
     main()

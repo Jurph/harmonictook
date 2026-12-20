@@ -25,14 +25,24 @@ pytestmark = pytest.mark.filterwarnings(
 
 def _sample_event(event_type: EventType) -> Event:
     """An Event of the given type with every field populated, for render-coverage tests."""
-    return Event(type=event_type, player="Alice", card="Wheat Field", target="Bob", value=3,
-                 is_doubles=True, card_type=1, message="sample message", remaining_bank=5,
-                 target_card="Forest")
+    return Event(
+        type=event_type,
+        player="Alice",
+        card="Wheat Field",
+        target="Bob",
+        value=3,
+        is_doubles=True,
+        card_type=1,
+        message="sample message",
+        remaining_bank=5,
+        target_card="Forest",
+    )
 
 
 def _static_app(game: Game):
     """A HarmonicTookApp showing game without starting the game worker thread."""
     from color_tui import HarmonicTookApp  # noqa: PLC0415
+
     return HarmonicTookApp(make_game=lambda prompter: game, autoplay=False)
 
 
@@ -74,6 +84,7 @@ class TestColorTUIDisplaySkeleton(unittest.TestCase):
 
     def setUp(self):
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
+
         self.cls = ColorTUIDisplay
 
     def test_is_renderer_and_human_input(self):
@@ -94,8 +105,9 @@ class TestColorTUIDisplaySkeleton(unittest.TestCase):
         Explicitly: no App instance is created at module level.
         """
         import color_tui  # noqa: PLC0415
+
         self.assertFalse(
-            hasattr(color_tui, '_app_instance'),
+            hasattr(color_tui, "_app_instance"),
             "color_tui must not create a Textual App at import time",
         )
 
@@ -105,6 +117,7 @@ class TestPlayerMarkup(unittest.TestCase):
 
     def setUp(self):
         from color_tui import _player_markup  # noqa: PLC0415
+
         self.markup = _player_markup
 
     def test_active_player_has_arrow(self):
@@ -143,12 +156,14 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_app_composes_without_error(self):
         """HarmonicTookApp runs headlessly without raising."""
         from color_tui import HarmonicTookApp  # noqa: PLC0415
+
         async with HarmonicTookApp().run_test(size=(120, 40)):
             pass
 
     async def test_market_panel_present(self):
         """A MarketPanel widget with id='market' exists in the layout."""
         from color_tui import HarmonicTookApp, MarketPanel  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             market = app.query_one("#market", MarketPanel)
@@ -159,6 +174,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
         from textual.containers import Horizontal  # noqa: PLC0415
 
         from color_tui import HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             area = app.query_one("#player-area", Horizontal)
@@ -167,6 +183,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_placeholder_renders_three_player_panels(self):
         """Placeholder data produces exactly three PlayerPanel widgets."""
         from color_tui import _PLACEHOLDER_PLAYERS, HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             panels = app.query(PlayerPanel)
@@ -175,6 +192,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_exactly_one_active_player_panel(self):
         """Exactly one PlayerPanel carries the 'active' CSS class."""
         from color_tui import HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             active_panels = [p for p in app.query(PlayerPanel) if p.has_class("active")]
@@ -183,6 +201,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_event_log_present(self):
         """An EventLog widget with id='event-log' exists in the layout."""
         from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             log = app.query_one("#event-log", EventLog)
@@ -191,6 +210,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_io_panel_present(self):
         """An IOPanel widget with id='io-panel' exists in the layout."""
         from color_tui import HarmonicTookApp, IOPanel  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             io = app.query_one("#io-panel", IOPanel)
@@ -199,6 +219,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_inactive_panels_not_marked_active(self):
         """PlayerPanels for non-active players do not carry the 'active' class."""
         from color_tui import HarmonicTookApp, PlayerPanel  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)):
             inactive = [p for p in app.query(PlayerPanel) if p.has_class("inactive")]
@@ -208,6 +229,7 @@ class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     async def test_event_log_receives_entries_on_mount(self):
         """EventLog contains at least one rendered line after on_mount() runs."""
         from color_tui import _PLACEHOLDER_EVENTS, EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
@@ -220,6 +242,7 @@ class TestEventToStr(unittest.TestCase):
 
     def setUp(self):
         from color_tui import _event_to_str  # noqa: PLC0415
+
         self.to_str = _event_to_str
 
     def _text(self, event: Event) -> str:
@@ -243,8 +266,7 @@ class TestEventToStr(unittest.TestCase):
 
     def test_buy_contains_card_and_price(self):
         """Buy event string names the card purchased and the price paid."""
-        result = self._text(Event(type="buy", player="Alice", card="Forest",
-                                   value=3, remaining_bank=7))
+        result = self._text(Event(type="buy", player="Alice", card="Forest", value=3, remaining_bank=7))
         self.assertIn("Forest", result)
         self.assertIn("3", result)
 
@@ -261,6 +283,7 @@ class TestEventToStr(unittest.TestCase):
     def test_bc_swap_names_both_cards_and_partner(self):
         """A Business Center swap line names the card given, the partner, and the card taken."""
         from events import event_bc_swap  # noqa: PLC0415
+
         result = self._text(event_bc_swap("Alice", "Wheat Field", "Bob", "Mine"))
         for expected in ("Wheat Field", "Bob", "Mine"):
             self.assertIn(expected, result)
@@ -270,6 +293,7 @@ class TestEventToStr(unittest.TestCase):
         from typing import get_args  # noqa: PLC0415
 
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
+
         all_types = set(get_args(EventType))
         silent = ColorTUIDisplay.SILENT_EVENTS
         self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")
@@ -284,6 +308,7 @@ class TestEventToStr(unittest.TestCase):
     def test_unknown_event_type_is_silent(self):
         """Unrecognised event types return None rather than raising."""
         import dataclasses  # noqa: PLC0415
+
         e = Event(type="roll", player="X", value=1)
         e = dataclasses.replace(e, type="totally_unknown")  # type: ignore[arg-type]
         self.assertIsNone(self.to_str(e))
@@ -294,6 +319,7 @@ class TestCardsAndLandmarksMarkup(unittest.TestCase):
 
     def setUp(self):
         from color_tui import _cards_markup, _landmarks_markup  # noqa: PLC0415
+
         self.cards_markup = _cards_markup
         self.landmarks_markup = _landmarks_markup
 
@@ -335,6 +361,7 @@ class TestCardsAndLandmarksMarkup(unittest.TestCase):
     def test_red_card_in_deck_shows_red_squares(self):
         """A player who owns a red card gets red squares in the card markup."""
         from harmonictook import Red  # noqa: PLC0415
+
         game = Game(players=2)
         player = game.players[0]
         red_card = Red("Cafe", 2, 1, 1, [3])
@@ -363,6 +390,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     async def test_update_state_sets_market_text(self):
         """Market panel content contains real card names after update_state()."""
         from color_tui import MarketPanel  # noqa: PLC0415
+
         game = Game(players=2)
         app = _static_app(game)
         async with app.run_test(size=(120, 40)) as pilot:
@@ -374,6 +402,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     async def test_update_state_sets_player_names(self):
         """Each PlayerPanel contains the corresponding player's name."""
         from color_tui import PlayerPanel  # noqa: PLC0415
+
         game = Game(players=2)
         app = _static_app(game)
         async with app.run_test(size=(120, 40)) as pilot:
@@ -385,6 +414,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     async def test_update_state_sets_coin_count(self):
         """PlayerPanel reflects the player's current bank balance."""
         from color_tui import PlayerPanel  # noqa: PLC0415
+
         game = Game(players=2)
         game.players[0].deposit(7)
         app = _static_app(game)
@@ -396,6 +426,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     async def test_update_state_marks_active_player(self):
         """The panel for the current player carries the 'active' CSS class."""
         from color_tui import PlayerPanel  # noqa: PLC0415
+
         game = Game(players=3)
         game.current_player_index = 1
         app = _static_app(game)
@@ -409,6 +440,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     async def test_update_state_panel_count_matches_player_count(self):
         """Exactly N PlayerPanels are created for an N-player game."""
         from color_tui import PlayerPanel  # noqa: PLC0415
+
         for n in (2, 3, 4):
             with self.subTest(players=n):
                 app = _static_app(Game(players=n))
@@ -418,6 +450,7 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
     async def test_show_state_via_display_updates_market(self):
         """The app's ColorTUIDisplay.show_state() refreshes the market panel."""
         from color_tui import MarketPanel  # noqa: PLC0415
+
         game = Game(players=2)
         app = _static_app(game)
         display = app.game_display
@@ -437,6 +470,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
     async def test_single_event_adds_to_log(self):
         """A single renderable event adds exactly one line to the EventLog."""
         from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             before = len(app.query_one(EventLog).lines)
@@ -454,6 +488,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
     async def test_event_text_appears_in_log(self):
         """The player name from a roll event is visible in the rendered EventLog."""
         from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             app.add_events([Event(type="roll", player="Zephyr", value=5)])
@@ -463,6 +498,7 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
     async def test_silent_event_does_not_add_to_log(self):
         """A silent event (collect) does not add a line to the EventLog."""
         from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             before = len(app.query_one(EventLog).lines)
@@ -473,20 +509,24 @@ class TestHarmonicTookAppAddEvents(unittest.IsolatedAsyncioTestCase):
     async def test_mixed_batch_only_adds_renderable_events(self):
         """A batch with silent and renderable events adds only renderable ones."""
         from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             before = len(app.query_one(EventLog).lines)
-            app.add_events([
-                Event(type="roll",    player="Alice", value=3),   # renderable
-                Event(type="collect", player="Alice", value=2),   # silent
-                Event(type="payout",  card="Ranch", player="Alice", value=1),  # renderable
-            ])
+            app.add_events(
+                [
+                    Event(type="roll", player="Alice", value=3),  # renderable
+                    Event(type="collect", player="Alice", value=2),  # silent
+                    Event(type="payout", card="Ranch", player="Alice", value=1),  # renderable
+                ]
+            )
             await pilot.pause()
             self.assertEqual(len(app.query_one(EventLog).lines), before + 2)
 
     async def test_show_events_via_display_appends_to_log(self):
         """The app's ColorTUIDisplay.show_events() appends to the EventLog."""
         from color_tui import EventLog  # noqa: PLC0415
+
         app = _static_app(Game(players=2))
         display = app.game_display
         async with app.run_test(size=(120, 40)) as pilot:
@@ -505,6 +545,7 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
     async def test_show_info_writes_to_event_log(self):
         """show_info() writes content to the EventLog."""
         from color_tui import EventLog  # noqa: PLC0415
+
         app = _static_app(Game(players=2))
         display = app.game_display
 
@@ -518,6 +559,7 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
     async def test_blocking_prompt_on_ui_thread_raises_instead_of_deadlocking(self):
         """pick_one()/confirm() on the Textual event loop raise RuntimeError rather than hang."""
         from color_tui import HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp()
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()
@@ -529,14 +571,14 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
     async def test_bot_game_worker_logs_events(self):
         """A bot-only game started via HarmonicTookApp produces event log entries."""
         from color_tui import EventLog, HarmonicTookApp  # noqa: PLC0415
+
         app = HarmonicTookApp(make_game=lambda prompter: Game(players=2))
 
         async with app.run_test(size=(120, 40)) as pilot:
             # Worker thread started by on_mount(); let it run a few turns
             await pilot.pause(0.3)
             log = app.query_one(EventLog)
-            self.assertGreater(len(log.lines), 0,
-                               "No events logged — worker thread may not have started")
+            self.assertGreater(len(log.lines), 0, "No events logged — worker thread may not have started")
 
 
 @pytest.mark.slow
@@ -545,10 +587,12 @@ class TestHumanKeyHandling(unittest.IsolatedAsyncioTestCase):
 
     def _app(self):
         from color_tui import HarmonicTookApp  # noqa: PLC0415
+
         return HarmonicTookApp()
 
     def _io_panel_content(self, app: object) -> str:
         from color_tui import IOPanel  # noqa: PLC0415
+
         panel = app.query_one(IOPanel)  # type: ignore[attr-defined]
         return str(getattr(panel, "_Static__content", ""))
 
@@ -574,7 +618,7 @@ class TestHumanKeyHandling(unittest.IsolatedAsyncioTestCase):
 
     async def test_multi_digit_and_enter_resolve_pick_one(self):
         """Typing a two-digit number and Enter returns option[idx]."""
-        options = [f"Option {i}" for i in range(1, 12)]   # 11 options
+        options = [f"Option {i}" for i in range(1, 12)]  # 11 options
         self.assertEqual(await self._pick(options, "1", "1", "enter"), ["Option 11"])
 
     async def test_backspace_corrects_buffer(self):
@@ -654,7 +698,7 @@ class TestHumanKeyHandling(unittest.IsolatedAsyncioTestCase):
 
     async def test_io_panel_shows_options_and_typed_digits(self):
         """While pick_one waits, the IOPanel lists numbered options and echoes the digits typed."""
-        options = [f"Option {i}" for i in range(1, 12)]   # 11 options → 2-digit cap
+        options = [f"Option {i}" for i in range(1, 12)]  # 11 options → 2-digit cap
         app = self._app()
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.pause()

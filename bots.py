@@ -157,9 +157,9 @@ class ThoughtfulBot(Bot):
     # Cards that require a matching-category engine before they have non-zero EV.
     # key = card name, value = (multiplies_category, minimum_count_needed).
     _FACTORY_PREREQS: dict[str, tuple[int, int]] = {
-        "Cheese Factory":           (2, 1),  # category 2 = Ranch
-        "Furniture Factory":        (5, 1),  # category 5 = Forest / Mine
-        "Farmer's Market":          (1, 1),  # category 1 = Wheat Field / Apple Orchard
+        "Cheese Factory": (2, 1),  # category 2 = Ranch
+        "Furniture Factory": (5, 1),  # category 5 = Forest / Mine
+        "Farmer's Market": (1, 1),  # category 1 = Wheat Field / Apple Orchard
     }
 
     def chooseCard(self, options: list[Card], game: Game | None = None) -> str | None:
@@ -174,16 +174,28 @@ class ThoughtfulBot(Bot):
         names = [c.name for c in options]
         upgrades = ["Radio Tower", "Amusement Park", "Shopping Mall", "Train Station"]
         earlycards = [
-            "TV Station", "Business Center", "Stadium", "Forest",
-            "Convenience Store", "Ranch", "Wheat Field", "Cafe", "Bakery",
+            "TV Station",
+            "Business Center",
+            "Stadium",
+            "Forest",
+            "Convenience Store",
+            "Ranch",
+            "Wheat Field",
+            "Cafe",
+            "Bakery",
         ]
         latecards = [
-            "Mine", "Furniture Factory", "Cheese Factory",
-            "Family Restaurant", "Apple Orchard", "Farmer's Market",
+            "Mine",
+            "Furniture Factory",
+            "Cheese Factory",
+            "Family Restaurant",
+            "Apple Orchard",
+            "Farmer's Market",
         ]
         if self.hasTrainStation:
             eligible_latecards = [
-                c for c in latecards
+                c
+                for c in latecards
                 if c not in self._FACTORY_PREREQS
                 or _count_category(self, self._FACTORY_PREREQS[c][0]) >= self._FACTORY_PREREQS[c][1]
             ]
@@ -275,7 +287,15 @@ class ImpatientBot(Bot):
     """
 
     NAME_OPTIONS: list[str] = [
-        "T-800", "T-1000", "ED-209", "IG-88", "SHODAN", "WOPR", "HAL 9000", "Mother", "Colossus",
+        "T-800",
+        "T-1000",
+        "ED-209",
+        "IG-88",
+        "SHODAN",
+        "WOPR",
+        "HAL 9000",
+        "Mother",
+        "Colossus",
     ]
 
     # ------------------------------------------------------------------
@@ -308,17 +328,17 @@ class ImpatientBot(Bot):
         # Landmarks are the win condition — always buy one if it's within reach.
         for upgrade in self.checkRemainingUpgrades():
             if upgrade.cost <= self.bank:
-                return 'buy'
+                return "buy"
         options = availableCards.names(maxcost=self.bank)
         if not options:
-            return 'pass'
+            return "pass"
         players: list[Player] = [self]  # approximation: no game reference here
         base_tuv = self._tuv_with(players)
         for name in options:
             card = next((c for c in availableCards.deck if c.name == name), None)
             if card is not None and self._tuv_after_buy(card, players) < base_tuv:
-                return 'buy'
-        return 'pass'
+                return "buy"
+        return "pass"
 
     def chooseCard(self, options: list[Card], game: Game | None = None) -> str | None:
         """Return the name of the Card that minimizes post-purchase ERUV.
@@ -329,8 +349,8 @@ class ImpatientBot(Bot):
             return None
         players = list(game.players) if game else [self]
         best_name: str | None = None
-        best_tuv = float('inf')
-        best_var = float('inf')
+        best_tuv = float("inf")
+        best_var = float("inf")
         for card in options:
             t = self._tuv_after_buy(card, players)
             v = self._var_after_buy(card, players)
@@ -338,9 +358,7 @@ class ImpatientBot(Bot):
                 best_tuv, best_var, best_name = t, v, card.name
         return best_name if best_name is not None else random.choice(options).name
 
-    def chooseBusinessCenterSwap(
-        self, target, my_swappable: list, their_swappable: list
-    ) -> tuple[Card, Card] | None:
+    def chooseBusinessCenterSwap(self, target, my_swappable: list, their_swappable: list) -> tuple[Card, Card] | None:
         """Choose what to give and take in a Business Center swap.
 
         Give: the card whose removal increases our ERUV the least (least valuable to keep).
@@ -393,44 +411,52 @@ class FromageBot(Bot):
     """
 
     NAME_OPTIONS: list[str] = [
-        "Brie", "Cheddar", "Roquefort", "Stilton", "Havarti", "Manchego",
-        "Halloumi", "Emmental", "Reblochon", "Taleggio",
+        "Brie",
+        "Cheddar",
+        "Roquefort",
+        "Stilton",
+        "Havarti",
+        "Manchego",
+        "Halloumi",
+        "Emmental",
+        "Reblochon",
+        "Taleggio",
     ]
 
     #: (card_name, max_copies): walked in order each turn.
     PRIORITY: list[tuple[str, int]] = [
         # Landmarks — always buy when affordable; they are the win condition.
-        ("Radio Tower",              1),
-        ("Amusement Park",           1),
-        ("Shopping Mall",            1),
-        ("Train Station",            1),
+        ("Radio Tower", 1),
+        ("Amusement Park", 1),
+        ("Shopping Mall", 1),
+        ("Train Station", 1),
         # Stage 1: cattle foundation.
-        ("Ranch",                    3),
+        ("Ranch", 3),
         # Stage 2: first multiplier — now a 7-roll pays 9+ coins.
-        ("Cheese Factory",           1),
+        ("Cheese Factory", 1),
         # Stage 3: cheap reliable income while the engine grows.
-        ("Convenience Store",        4),
+        ("Convenience Store", 4),
         # Stage 4: expand cattle with CF already active.
-        ("Ranch",                    5),
+        ("Ranch", 5),
         # Stage 5: Mine — high direct payout AND gear for a potential FF.
-        ("Mine",                     2),
+        ("Mine", 2),
         # Stage 6: second multiplier — only worth it with 5+ cattle.
-        ("Cheese Factory",           2),
+        ("Cheese Factory", 2),
         # Stage 7: maximise cattle.
-        ("Ranch",                    7),
+        ("Ranch", 7),
         # Fill remaining income slots with reliable cards.
-        ("Bakery",                   3),
-        ("Apple Orchard",            2),
-        ("Wheat Field",              3),
-        ("Family Restaurant",        1),
+        ("Bakery", 3),
+        ("Apple Orchard", 2),
+        ("Wheat Field", 3),
+        ("Family Restaurant", 1),
         # Low-value additions: one each is fine, stacking is not.
-        ("Forest",                   2),
-        ("Furniture Factory",        1),
-        ("TV Station",               1),
-        ("Business Center",          1),
-        ("Stadium",                  1),
-        ("Cafe",                     1),
-        ("Farmer's Market",          2),
+        ("Forest", 2),
+        ("Furniture Factory", 1),
+        ("TV Station", 1),
+        ("Business Center", 1),
+        ("Stadium", 1),
+        ("Cafe", 1),
+        ("Farmer's Market", 2),
     ]
 
     def _count(self, name: str) -> int:
@@ -522,10 +548,10 @@ class MarathonBot(Bot):
         # Landmarks are the win condition — always buy one if it's within reach.
         for upgrade in self.checkRemainingUpgrades():
             if upgrade.cost <= self.bank:
-                return 'buy'
+                return "buy"
         options = availableCards.names(maxcost=self.bank)
         if not options:
-            return 'pass'
+            return "pass"
         players: list[Player] = [self]
         # Income card: only buy if doing so raises P(win in N) above coasting.
         n = self._target_n(players)
@@ -533,8 +559,8 @@ class MarathonBot(Bot):
         for name in options:
             card = next((c for c in availableCards.deck if c.name == name), None)
             if card is not None and self._pwn_after_buy(card, players, n) > base_pwn:
-                return 'buy'
-        return 'pass'
+                return "buy"
+        return "pass"
 
     def chooseCard(self, options: list[Card], game: Game | None = None) -> str | None:
         """Return the name of the Card that maximises P(win in N). Tiebreak: lower income variance."""
@@ -544,7 +570,7 @@ class MarathonBot(Bot):
         n = self._target_n(players)
         best_name: str | None = None
         best_pwn = -1.0
-        best_var = float('inf')
+        best_var = float("inf")
         for card in options:
             p = self._pwn_after_buy(card, players, n)
             v = _card_variance(self, card, players)
@@ -559,9 +585,7 @@ class MarathonBot(Bot):
             return None
         return min(valid, key=lambda p: (_eruv_for(p, players), -p.bank))
 
-    def chooseBusinessCenterSwap(
-        self, target, my_swappable: list, their_swappable: list
-    ) -> tuple[Card, Card] | None:
+    def chooseBusinessCenterSwap(self, target, my_swappable: list, their_swappable: list) -> tuple[Card, Card] | None:
         """Give the card whose removal hurts P(win in N) least; take the card that helps most."""
         if not my_swappable or not their_swappable:
             return None
