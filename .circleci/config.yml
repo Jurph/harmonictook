@@ -11,6 +11,11 @@ jobs:
           name: Install Requirements
       - run:
           command: |
+            ruff check .
+            pyright
+          name: Lint and Type-check
+      - run:
+          command: |
             coverage run -m pytest
             coverage report
             codecov

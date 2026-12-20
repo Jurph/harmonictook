@@ -38,4 +38,4 @@ Independent of that order: #26 (shared test factories), #28 (ruff + type checker
 - Mark tests that start a Textual app (or otherwise take more than a moment) `@pytest.mark.slow`, so `pytest -m "not slow"` stays fast.
 - Use TDD before feature pushes, so automated development has guardrails.
 - Every test must catch a plausible bug a caller would see: test what callers rely on, not how the code is wired internally, and not other people's code.
-- Linting and type checking are not yet enforced (#28).
+- CI fails on `ruff check` or `pyright` errors; keep both clean rather than adding ignores. A `# pyright: ignore[rule]` is only for tests that deliberately pass a wrong type, with the reason on the same line.
