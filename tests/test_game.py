@@ -104,20 +104,23 @@ class TestMain(unittest.TestCase):
         with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls:
             with patch('sys.argv', ['harmonictook.py', '--bots', '2']):
                 harmonictook.main()
-        mock_game_cls.assert_called_once_with(bots=2, humans=0, prompter=ANY)
+        mock_game_cls.assert_called_once_with(bots=2, humans=0, roster=None, prompter=ANY)
         mock_game.run.assert_called_once()
         self.assertIs(mock_game_cls.call_args.kwargs["prompter"], mock_game.run.call_args.kwargs["display"])
 
     @patch('builtins.input', return_value='3')   # '3' → "Quit" in post-game menu
     @patch('builtins.print')
     def testMainDefaultArgs(self, mock_print, mock_input):
-        """Verify main() with no flags calls Game(bots=0, humans=0) and run()."""
+        """With no flags, main() asks the setup questions on its display and builds the Game from that roster."""
         import harmonictook
         mock_game = MagicMock()
-        with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls:
+        roster = [harmonictook.Seat("human", "Ann"), harmonictook.Seat("easy")]
+        with patch('harmonictook.Game', return_value=mock_game) as mock_game_cls, \
+                patch('harmonictook.ask_roster', return_value=roster) as mock_ask:
             with patch('sys.argv', ['harmonictook.py']):
                 harmonictook.main()
-        mock_game_cls.assert_called_once_with(bots=0, humans=0, prompter=ANY)
+        mock_game_cls.assert_called_once_with(bots=0, humans=0, roster=roster, prompter=ANY)
+        self.assertIs(mock_ask.call_args.args[0], mock_game_cls.call_args.kwargs["prompter"])
         mock_game.run.assert_called_once()
 
 

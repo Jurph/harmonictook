@@ -4,12 +4,10 @@ Work items live in [GitHub issues](https://github.com/Jurph/harmonictook/issues)
 
 ## Suggested order
 
-1. #24: Centralize event types and event construction
-2. #25: Extract a TUI bridge seam, and fix the `ColorTUIDisplay` setup order
-3. #16: Agent play, starting with #17 (observation/legal-action schema) and #18 (`DecisionPort`)
-4. #15: File split, but only after its circular-import prerequisite
+1. #16: Agent play, starting with #17 (observation/legal-action schema) and #18 (`DecisionPort`)
+2. #15: File split, but only after its circular-import prerequisite
 
-Independent of that order: #26 (test speed/factories), #27 (setup prompts through `HumanInput`), #28 (ruff + type checker in CI).
+Independent of that order: #26 (shared test factories), #28 (ruff + type checker in CI), #29 (in-app setup screen for `--mode color`).
 
 ## Keep: seams worth preserving
 

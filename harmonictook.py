@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import random
 import time
-import utility
 import argparse
 from functools import total_ordering
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from abc import ABC, abstractmethod
+from typing import Literal
 
 from events import (
     Event,
@@ -733,10 +733,59 @@ class UniqueDeck(Store):
         self.deck.sort()
 
 # ==== Define top-level game functions ====
-def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
-               prompter: HumanInput | None = None) -> list[Player]:
-    """Build and return the player list from explicit counts, an integer, or interactive prompts.
+SeatKind = Literal["human", "hard", "medium", "easy", "surprise"]
 
+
+@dataclass(frozen=True)
+class Seat:
+    """One seat chosen during setup: who sits there and, optionally, their name.
+
+    A blank name means automatic: humans become PlayerN, bots pick their own.
+    """
+    kind: SeatKind
+    name: str = ""
+
+
+_SEAT_MENU: dict[str, SeatKind] = {
+    "Human": "human",
+    "Hard": "hard",
+    "Medium": "medium",
+    "Easy": "easy",
+    "Surprise Me!": "surprise",
+}
+
+
+def ask_roster(setup: TextInput) -> list[Seat]:
+    """Ask who sits at the table (2-4 seats) and return the seats; builds no players.
+
+    Humans are asked their name. If any seat is a bot, one "[y/N]" question offers
+    custom bot names; each bot can then be named or left blank for an automatic name.
+    """
+    seats: list[Seat] = []
+    while len(seats) < 4:
+        options = list(_SEAT_MENU)
+        if len(seats) >= 2:
+            options.append("No more players")
+        setup.show_info(f"Who sits in seat {len(seats) + 1}?")
+        choice = setup.pick_one(options)
+        if choice == "No more players":
+            break
+        kind = _SEAT_MENU[choice]
+        name = setup.ask_text("What's the human's name? ") if kind == "human" else ""
+        seats.append(Seat(kind, name))
+    bot_seats = [i for i, seat in enumerate(seats) if seat.kind != "human"]
+    if bot_seats and setup.confirm("Custom names for bot players? [y/N] ", default=False):
+        for i in bot_seats:
+            name = setup.ask_text(f"Name for seat {i + 1} ({seats[i].kind} bot), blank for automatic: ")
+            seats[i] = replace(seats[i], name=name)
+    return seats
+
+
+def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
+               prompter: HumanInput | None = None, roster: list[Seat] | None = None) -> list[Player]:
+    """Build and return the player list from a roster, explicit counts, or an integer of bots.
+
+    Never asks anything: interactive setup is ask_roster(), run by the launcher.
     prompter is handed to every Human created; it is required whenever a Human is.
     Raises ValueError for a table outside 2-4 players rather than adjusting it.
     """
@@ -748,6 +797,24 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
         FromageBot, KinematicBot,
     )
     playerlist = []
+    if roster is not None:
+        if not 2 <= len(roster) <= 4:
+            raise ValueError(f"Need 2-4 players; got {len(roster)} seats")
+        for number, seat in enumerate(roster, 1):
+            if seat.kind == "human":
+                playerlist.append(Human(name=seat.name or f"Player{number}", prompter=prompter))
+                continue
+            if seat.kind == "hard":
+                cls = random.choices([FromageBot, ImpatientBot], weights=[50, 50])[0]
+            elif seat.kind == "medium":
+                cls = random.choice([MarathonBot, EVBot, ThoughtfulBot])
+            elif seat.kind == "easy":
+                cls = random.choices([CoverageBot, Bot], weights=[75, 25])[0]
+            else:  # surprise
+                cls = random.choice([ThoughtfulBot, MarathonBot, ImpatientBot,
+                                     EVBot, CoverageBot, FromageBot, KinematicBot])
+            playerlist.append(cls(name=seat.name))
+        return playerlist
     if bots > 0 or humans > 0:
         total = bots + humans
         if not 2 <= total <= 4:
@@ -758,38 +825,7 @@ def setPlayers(players: int | None = None, bots: int = 0, humans: int = 0,
             playerlist.append(ThoughtfulBot(name=f"Robo{i}"))
         return playerlist
     elif players is None:
-        _BASE_OPTIONS = [
-            "Human",
-            "Hard",
-            "Medium",
-            "Easy",
-            "Surprise Me!",
-        ]
-        while True:
-            options = list(_BASE_OPTIONS)
-            if len(playerlist) >= 2:
-                options.append("No more players")
-            choice = utility.userChoice(options)
-            if choice == "No more players":
-                break
-            if choice == "Human":
-                playername = input("What's the human's name? ")
-                playerlist.append(Human(name=str(playername), prompter=prompter))
-            else:
-                playername = input("What's the bot's name? (blank to auto-generate) ").strip()
-                if "Hard" in choice:
-                    cls = random.choices([FromageBot, ImpatientBot], weights=[50, 50])[0]
-                elif "Medium" in choice:
-                    cls = random.choice([MarathonBot, EVBot, ThoughtfulBot])
-                elif "Easy" in choice:
-                    cls = random.choices([CoverageBot, Bot], weights=[75, 25])[0]
-                else:  # Surprise me
-                    cls = random.choice([ThoughtfulBot, MarathonBot, ImpatientBot,
-                                         EVBot, CoverageBot, FromageBot, KinematicBot])
-                playerlist.append(cls(name=playername))
-            if len(playerlist) == 4:
-                break
-        return playerlist
+        raise ValueError("setPlayers() needs a roster, bot/human counts, or a player count")
     elif isinstance(players, int):
         if not 2 <= players <= 4:
             raise ValueError(f"Need 2-4 players; got {players}")
@@ -869,7 +905,16 @@ class HumanInput(ABC):
         ...
 
 
-class PlainTextDisplay(Renderer, HumanInput):
+class TextInput(HumanInput):
+    """A HumanInput that can also take a free-text answer, as setup's name questions need."""
+
+    @abstractmethod
+    def ask_text(self, prompt: str) -> str:
+        """Ask for a line of text; return it stripped of surrounding whitespace (may be empty)."""
+        ...
+
+
+class PlainTextDisplay(Renderer, TextInput):
     """Renders game events to the terminal via print(). No dependencies beyond stdlib."""
 
     bot_turn_delay = 0.5
@@ -974,6 +1019,10 @@ class PlainTextDisplay(Renderer, HumanInput):
         """Print informational text to stdout."""
         print(content)
 
+    def ask_text(self, prompt: str) -> str:
+        """Read a line of text from stdin."""
+        return input(prompt).strip()
+
 
 class NullDisplay(Renderer):
     """Swallows all events without rendering; used for testing and headless runs."""
@@ -1006,12 +1055,14 @@ class Game:
     """Encapsulates all state and logic for a single Machi Koro game."""
 
     def __init__(self, players=None, bots: int = 0, humans: int = 0,
-                 prompter: HumanInput | None = None):
+                 prompter: HumanInput | None = None, roster: list[Seat] | None = None):
         """Set up players, market, and reserve for a new game.
 
+        Players come from a roster (see ask_roster), bot/human counts, or a bot count;
+        Game never asks setup questions itself.
         prompter is the HumanInput every Human player asks for decisions; required if any player is Human.
         """
-        self.players: list = setPlayers(players, bots=bots, humans=humans, prompter=prompter)
+        self.players: list = setPlayers(players, bots=bots, humans=humans, prompter=prompter, roster=roster)
         self.market: TableDeck = TableDeck()
         self.reserve: UniqueDeck = UniqueDeck(self.players)
         self.current_player_index: int = 0
@@ -1213,7 +1264,7 @@ class Game:
 
 def main():
     # CLI flags control player count only. Bot type selection is done interactively
-    # in setPlayers(); adding per-bot-type flags here would duplicate that interface.
+    # in ask_roster(); adding per-bot-type flags here would duplicate that interface.
     parser = argparse.ArgumentParser(description='The card game Machi Koro')
     parser.add_argument('--bots', type=int, default=0, metavar='N', help='number of bot players (skips interactive setup)')
     parser.add_argument('--humans', type=int, default=0, metavar='N', help='number of human players (skips interactive setup)')
@@ -1236,9 +1287,12 @@ def main():
             from color_tui import HarmonicTookApp  # noqa: PLC0415
         except ImportError:
             parser.error("--mode color requires the tui extra: pip install \"harmonictook[tui]\" (or pip install textual rich)")
-        # New Match quits the app and loops here, so interactive setup runs outside Textual.
+        # Setup questions are asked in plain text before the app takes over the terminal;
+        # New Match quits the app and loops here to ask them again.
         while True:
-            app = HarmonicTookApp(make_game=lambda prompter: Game(bots=args.bots, humans=args.humans, prompter=prompter))
+            roster = None if args.bots or args.humans else ask_roster(PlainTextDisplay())
+            app = HarmonicTookApp(make_game=lambda prompter: Game(
+                bots=args.bots, humans=args.humans, roster=roster, prompter=prompter))
             app.run()
             if not app.new_match_requested:
                 break
@@ -1247,7 +1301,12 @@ def main():
     else:
         _MENU = ["New Match", "Rematch", "Quit"]
         display = PlainTextDisplay()
-        game = Game(bots=args.bots, humans=args.humans, prompter=display)
+
+        def new_game() -> Game:
+            roster = None if args.bots or args.humans else ask_roster(display)
+            return Game(bots=args.bots, humans=args.humans, roster=roster, prompter=display)
+
+        game = new_game()
         while True:
             game.run(display=display)
             choice = display.pick_one(_MENU, prompt="Play again? ")
@@ -1256,7 +1315,7 @@ def main():
             elif choice == "Rematch":
                 game.reset()
             else:  # New Match
-                game = Game(bots=args.bots, humans=args.humans, prompter=display)
+                game = new_game()
 
 
 if __name__ == "__main__":

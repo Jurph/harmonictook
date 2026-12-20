@@ -2,21 +2,6 @@
 # -*- coding: UTF-8 -*-
 # utility.py - Helper functions
 
-def userChoice(options: list) -> str:
-    """Display a numbered menu and return the element chosen by the user (1-indexed input)."""
-    print(" -=-= Choose One =-=- ")
-    for i in range(len(options)):
-        print("[{}] : {}".format(i+1, options[i]))
-    while True:
-        try:
-            j = int(input("Your selection: "))
-            if 1 <= j <= len(options):
-                return options[j - 1]
-            print(f"Please enter a number between 1 and {len(options)}.")
-        except ValueError:
-            print("Please enter a number.")
-
-
 def card_menu(cards: list) -> str:
     """Display a formatted purchase table (index, name, cost, rolls, description) and return the chosen card's name."""
     print(" -=-= Buy a Card =-=- ")

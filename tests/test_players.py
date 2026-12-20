@@ -4,8 +4,32 @@
 
 import unittest
 from unittest.mock import patch
-from harmonictook import Game, Player, Bot, Human, PlainTextDisplay, setPlayers
-from bots import ThoughtfulBot, ImpatientBot
+from harmonictook import Game, Player, Bot, Human, PlainTextDisplay, Seat, TextInput, ask_roster, setPlayers
+from bots import (CoverageBot, EVBot, FromageBot, ImpatientBot, KinematicBot, MarathonBot,
+                  ThoughtfulBot)
+
+
+class _ScriptedSetup(TextInput):
+    """A TextInput that answers setup questions from scripts; any unscripted question fails the test."""
+
+    def __init__(self, picks, texts=(), confirms=()):
+        self.picks, self.texts, self.confirms = list(picks), list(texts), list(confirms)
+        self.menus: list[list] = []          # options offered by each pick_one, in order
+        self.confirm_calls: list[tuple] = []  # (prompt, default) of each confirm, in order
+
+    def pick_one(self, options, prompt="Your selection: ", formatter=str):
+        self.menus.append(list(options))
+        return self.picks.pop(0)
+
+    def confirm(self, prompt, default=None):
+        self.confirm_calls.append((prompt, default))
+        return self.confirms.pop(0)
+
+    def ask_text(self, prompt):
+        return self.texts.pop(0)
+
+    def show_info(self, content):
+        pass
 
 
 class TestPlayerBasics(unittest.TestCase):
@@ -183,68 +207,35 @@ class TestSetPlayers(unittest.TestCase):
         with self.assertRaises(ValueError):
             setPlayers(3.14)
 
-    @patch('harmonictook.random.choices', return_value=[Bot])
-    @patch('harmonictook.random.choice', return_value=ThoughtfulBot)
-    @patch('harmonictook.utility.userChoice', side_effect=[
-        'Easy',
-        'Medium',
-        'No more players',
-    ])
-    @patch('builtins.input', side_effect=['Robo', 'Thinker'])
-    def testSetPlayersInteractiveTwoBots(self, mock_input, mock_userChoice, mock_choice, mock_choices):
-        """Verify interactive: Easy → Bot (mocked), Medium → ThoughtfulBot (mocked), No more players → done."""
-        result = setPlayers()
-        self.assertEqual(len(result), 2)
-        self.assertIsInstance(result[0], Bot)
-        self.assertIsInstance(result[1], ThoughtfulBot)
-        self.assertEqual(result[1].name, 'Thinker')
+    def testSetPlayersWithNothingToBuildFromRaises(self):
+        """setPlayers() never falls back to asking questions; with no roster or counts it raises."""
+        with self.assertRaises(ValueError):
+            setPlayers()
 
-    @patch('harmonictook.random.choices', return_value=[Bot])
-    @patch('harmonictook.utility.userChoice', side_effect=[
-        'Human',
-        'Easy',
-        'No more players',
-    ])
-    @patch('builtins.input', side_effect=['Alice', 'Bob'])
-    def testSetPlayersInteractiveHuman(self, mock_input, mock_userChoice, mock_choices):
-        """Verify interactive: Human + name → Human player, Easy → Bot (mocked), No more players → done."""
-        result = setPlayers(prompter=PlainTextDisplay())
-        self.assertEqual(len(result), 2)
-        self.assertIsInstance(result[0], Human)
-        self.assertEqual(result[0].name, 'Alice')
-        self.assertIsInstance(result[1], Bot)
+    def testRosterBuildsEachSeatKind(self):
+        """Each seat kind becomes a player of the matching difficulty, in seat order, keeping chosen names."""
+        players = setPlayers(roster=[Seat("human", "Alice"), Seat("hard"), Seat("medium", "Zed"), Seat("easy")],
+                             prompter=PlainTextDisplay())
+        self.assertIs(type(players[0]), Human)
+        self.assertEqual(players[0].name, "Alice")
+        self.assertIn(type(players[1]), (FromageBot, ImpatientBot))
+        self.assertIn(type(players[2]), (MarathonBot, EVBot, ThoughtfulBot))
+        self.assertEqual(players[2].name, "Zed")
+        self.assertIn(type(players[3]), (CoverageBot, Bot))
 
-    @patch('harmonictook.random.choices', return_value=[ImpatientBot])
-    @patch('harmonictook.utility.userChoice', side_effect=[
-        'Hard',
-        'Easy',
-        'No more players',
-    ])
-    @patch('builtins.input', side_effect=['Speedy', 'Trivial'])
-    def testSetPlayersInteractiveToughBot(self, mock_input, mock_userChoice, mock_choices):
-        """Verify interactive: Hard → ImpatientBot (mocked), Easy → Bot (mocked), No more players → done."""
-        from bots import ImpatientBot
-        result = setPlayers()
-        self.assertEqual(len(result), 2)
-        self.assertIsInstance(result[0], ImpatientBot)
-        self.assertEqual(result[0].name, 'Speedy')
+    def testRosterBlankNamesBecomeAutomatic(self):
+        """A blank human name becomes PlayerN (its seat number); a blank bot name lets the bot pick one."""
+        players = setPlayers(roster=[Seat("surprise"), Seat("human")], prompter=PlainTextDisplay())
+        self.assertIn(type(players[0]), (ThoughtfulBot, MarathonBot, ImpatientBot, EVBot,
+                                         CoverageBot, FromageBot, KinematicBot))
+        self.assertTrue(players[0].name)
+        self.assertEqual(players[1].name, "Player2")
 
-    @patch('harmonictook.random.choices', return_value=[Bot])
-    @patch('harmonictook.utility.userChoice', side_effect=['Easy'] * 4)
-    @patch('builtins.input', side_effect=['R1', 'R2', 'R3', 'R4'])
-    def testSetPlayersInteractiveFourPlayers(self, mock_input, mock_userChoice, mock_choices):
-        """Verify interactive: four Easy choices and four names; loop breaks at 4 players."""
-        result = setPlayers()
-        self.assertEqual(len(result), 4)
-
-    @patch('harmonictook.random.choices', return_value=[Bot])
-    @patch('harmonictook.utility.userChoice', side_effect=['Easy', 'Easy', 'Easy', 'No more players'])
-    @patch('builtins.input', side_effect=['R1', 'R2', 'R3'])
-    def testSetPlayersInteractiveThreeThenDone(self, mock_input, mock_userChoice, mock_choices):
-        """Verify interactive: three Easy bots then No more players → 3 players."""
-        result = setPlayers()
-        self.assertEqual(len(result), 3)
-
+    def testRosterOutsideTwoToFourRaises(self):
+        """A roster of 1 or 5 seats is rejected like the counts are."""
+        for size in (1, 5):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                setPlayers(roster=[Seat("easy")] * size)
 
     def testDierollDefensivePath(self):
         """Verify dieroll() raises ValueError when chooseDice() returns an unexpected value."""
@@ -267,6 +258,38 @@ class TestSetPlayers(unittest.TestCase):
         from harmonictook import get_die_roller
         with self.assertRaises(ValueError):
             get_die_roller([])
+
+
+class TestAskRoster(unittest.TestCase):
+    """ask_roster(): the interactive setup questions, answered by a scripted TextInput."""
+
+    def testHumanAndBotWithDefaultBotNames(self):
+        """Humans are asked their name; declining custom bot names leaves bot names blank."""
+        setup = _ScriptedSetup(picks=["Human", "Easy", "No more players"], texts=["Alice"], confirms=[False])
+        self.assertEqual(ask_roster(setup), [Seat("human", "Alice"), Seat("easy")])
+        self.assertEqual(len(setup.confirm_calls), 1)
+        self.assertIs(setup.confirm_calls[0][1], False, "bot-names question should default to No")
+
+    def testNoMorePlayersOfferedOnlyOnceTwoSeatsAreFilled(self):
+        setup = _ScriptedSetup(picks=["Easy", "Hard", "No more players"], confirms=[False])
+        ask_roster(setup)
+        self.assertEqual(["No more players" in menu for menu in setup.menus], [False, False, True])
+
+    def testStopsAskingAtFourSeats(self):
+        setup = _ScriptedSetup(picks=["Easy"] * 4, confirms=[False])
+        self.assertEqual(len(ask_roster(setup)), 4)
+        self.assertEqual(len(setup.menus), 4)
+
+    def testCustomBotNamesAskedInSeatOrderAfterSeating(self):
+        """Saying yes names each bot seat in order; a blank answer keeps that bot's name automatic."""
+        setup = _ScriptedSetup(picks=["Hard", "Human", "Medium", "No more players"],
+                               texts=["Bob", "Zed", ""], confirms=[True])
+        self.assertEqual(ask_roster(setup), [Seat("hard", "Zed"), Seat("human", "Bob"), Seat("medium")])
+
+    def testAllHumanTableIsNotAskedAboutBotNames(self):
+        setup = _ScriptedSetup(picks=["Human", "Human", "No more players"], texts=["Ann", "Ben"])
+        self.assertEqual(ask_roster(setup), [Seat("human", "Ann"), Seat("human", "Ben")])
+        self.assertEqual(setup.confirm_calls, [])
 
 
 if __name__ == "__main__":
