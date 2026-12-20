@@ -4,9 +4,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 import unittest
 from typing import Callable, TypeVar
+from unittest.mock import patch
 
 import pytest
 
@@ -579,6 +581,59 @@ class TestThreadingBridge(unittest.IsolatedAsyncioTestCase):
             await pilot.pause(0.3)
             log = app.query_one(EventLog)
             self.assertGreater(len(log.lines), 0, "No events logged — worker thread may not have started")
+
+
+class TestPostGameMenu(unittest.IsolatedAsyncioTestCase):
+    """After each game the worker asks Rematch / New Match / Quit and acts on the answer."""
+
+    async def _run_worker(self, answers: list[str]):
+        """Run _game_worker with game.run stubbed out and pick_one answering from answers.
+
+        Returns (app, game.run call count, game.reset call count, EventLog line counts seen at each prompt).
+        """
+        from color_tui import EventLog  # noqa: PLC0415
+
+        game = Game(players=2)
+        app = _static_app(game)
+        log_lines_at_prompt: list[int] = []
+        remaining = list(answers)
+
+        def answer(options, prompt=""):
+            log_lines_at_prompt.append(len(app.query_one(EventLog).lines))
+            return remaining.pop(0)
+
+        with patch.object(game, "run") as run, patch.object(game, "reset", wraps=game.reset) as reset:
+            with patch.object(app.game_display, "pick_one", side_effect=answer):
+                async with app.run_test(size=(120, 40)) as pilot:
+                    await pilot.pause()
+                    app.render_info("line from the finished game")
+                    await pilot.pause()
+                    worker = threading.Thread(target=app._game_worker, args=(game,), daemon=True)
+                    worker.start()
+                    await asyncio.get_running_loop().run_in_executor(None, worker.join, 5)
+                    self.assertFalse(worker.is_alive(), "worker did not exit after the final menu answer")
+        return app, run.call_count, reset.call_count, log_lines_at_prompt
+
+    async def test_rematch_resets_clears_log_and_plays_again(self):
+        """Rematch resets the game, clears the event log, and runs another game before asking again."""
+        app, runs, resets, lines_at_prompt = await self._run_worker(["Rematch", "Quit"])
+        self.assertEqual(runs, 2)
+        self.assertEqual(resets, 1)
+        self.assertGreater(lines_at_prompt[0], 0)
+        self.assertEqual(lines_at_prompt[1], 0, "event log was not cleared for the rematch")
+        self.assertFalse(app.new_match_requested)
+
+    async def test_new_match_exits_and_requests_new_match(self):
+        """New Match exits the app with new_match_requested set, so main() sets up a fresh table."""
+        app, runs, resets, _ = await self._run_worker(["New Match"])
+        self.assertEqual((runs, resets), (1, 0))
+        self.assertTrue(app.new_match_requested)
+
+    async def test_quit_exits_without_new_match(self):
+        """Quit exits the app without requesting a new match."""
+        app, runs, resets, _ = await self._run_worker(["Quit"])
+        self.assertEqual((runs, resets), (1, 0))
+        self.assertFalse(app.new_match_requested)
 
 
 @pytest.mark.slow

@@ -234,6 +234,24 @@ class TestCards(unittest.TestCase):
         self.assertNotIn(self.testbot.name, collect_targets)
         self.assertGreater(len(collect_targets), 0)  # at least one other player paid
 
+    def testUnownedCardTriggerRaises(self):
+        """A card that pays its owner raises a RuntimeError naming the card if it triggers unowned.
+
+        Stadium is absent: it pays whoever rolled, so it never consults its owner.
+        """
+        unowned = [
+            Blue("Wheat Field", 1, 1, 1, [1]),
+            Green("Bakery", 3, 1, 1, [2, 3]),
+            Red("Cafe", 4, 2, 1, [3]),
+            TVStation(),
+            BusinessCenter(),
+        ]
+        self.testbot.isrollingdice = True
+        for card in unowned:
+            with self.subTest(card=card.name):
+                with self.assertRaisesRegex(RuntimeError, card.name):
+                    card.trigger(self.game.players)
+
 
 class TestCardOrdering(unittest.TestCase):
     """Tests for Card sort ordering and comparison operators."""
