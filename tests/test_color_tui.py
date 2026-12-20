@@ -10,7 +10,7 @@ from typing import Callable, TypeVar
 
 import pytest
 
-from events import Event
+from events import Event, EventType
 from harmonictook import Game, Human, HumanInput, Renderer
 
 T = TypeVar("T")
@@ -23,9 +23,9 @@ pytestmark = pytest.mark.filterwarnings(
 )
 
 
-def _sample_event(event_type: str) -> Event:
+def _sample_event(event_type: EventType) -> Event:
     """An Event of the given type with every field populated, for render-coverage tests."""
-    return Event(type=event_type, player="Alice", card="Wheat Field", target="Bob", value=3,  # type: ignore[arg-type]
+    return Event(type=event_type, player="Alice", card="Wheat Field", target="Bob", value=3,
                  is_doubles=True, card_type=1, message="sample message", remaining_bank=5,
                  target_card="Forest")
 
@@ -270,7 +270,6 @@ class TestEventToStr(unittest.TestCase):
         from typing import get_args  # noqa: PLC0415
 
         from color_tui import ColorTUIDisplay  # noqa: PLC0415
-        from events import EventType  # noqa: PLC0415
         all_types = set(get_args(EventType))
         silent = ColorTUIDisplay.SILENT_EVENTS
         self.assertLessEqual(silent, all_types, "SILENT_EVENTS names an event type that does not exist")
