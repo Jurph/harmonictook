@@ -12,6 +12,7 @@ jobs:
       - run:
           command: |
             ruff check .
+            ruff format --check .
             pyright
           name: Lint and Type-check
       - run:

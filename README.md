@@ -65,6 +65,7 @@ harmonictook-tournament --help     # bot tournament options
 pytest -m "not slow"       # fast tests, about a second
 pytest                     # everything, including the Textual app tests
 ruff check .               # lint (rules listed in pyproject.toml)
+ruff format .              # format; CI runs ruff format --check .
 pyright                    # type-check; run with the venv activated so it finds textual
 coverage run -m pytest     # what CI runs, after ruff and pyright
 coverage report
