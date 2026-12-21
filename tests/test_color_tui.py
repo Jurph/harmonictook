@@ -259,6 +259,38 @@ class TestTurnOutcomes(unittest.TestCase):
         self.assertEqual(_turn_outcomes(events, self.NAMES), {})
 
 
+class TestArrangeLabels(unittest.TestCase):
+    """_arrange_labels picks the most columns that fit the width, padding columns 3 spaces apart."""
+
+    def test_layouts(self):
+        from color_tui import HarmonicTookApp  # noqa: PLC0415
+
+        three = ["1. Wheat", "2. Ranch", "3. Mines"]
+        six = ["lab1", "lab2", "lab3", "lab4", "lab5", "lab6"]
+        long = ["a" * 25, "b" * 25, "c" * 25]
+        cases = [
+            ("no labels", [], 20, 2, ""),
+            ("one column allowed", ["a", "bb"], 20, 1, "a\nbb"),
+            ("two columns fit exactly", three, 19, 2, "1. Wheat   3. Mines\n2. Ranch"),
+            ("one too narrow for two columns", three, 18, 2, "1. Wheat\n2. Ranch\n3. Mines"),
+            ("a column narrower than its label truncates it", ["1. Wheat", "2. Bakery"], 20, 2, "1. Wheat   2. Ba..."),
+            (
+                "each column is as wide as its own longest label",
+                ["1. A", "2. B", "3. Wheat", "4. Mine"],
+                40,
+                2,
+                "1. A   3. Wheat\n2. B   4. Mine",
+            ),
+            ("three columns fit exactly", six, 18, 3, "lab1   lab3   lab5\nlab2   lab4   lab6"),
+            ("one too narrow for three columns", six, 17, 3, "lab1   lab4\nlab2   lab5\nlab3   lab6"),
+            ("columns share the width after the gaps", long, 60, 3, "   ".join(c * 15 + "..." for c in "abc")),
+            ("narrower than the 8-character minimum", ["abcdefghij"], 5, 1, "ab..."),
+        ]
+        for name, labels, max_width, max_cols, expected in cases:
+            with self.subTest(name):
+                self.assertEqual(HarmonicTookApp._arrange_labels(labels, max_width, max_cols), expected)
+
+
 @pytest.mark.slow
 class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
     """HarmonicTookApp composes the correct widget tree with placeholder data."""
