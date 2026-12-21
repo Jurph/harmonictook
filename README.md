@@ -241,7 +241,7 @@ only to get all four before your opponents can do the same.
 | Amusement Park | 16   | Rolling doubles gives you an extra turn              |
 | Radio Tower    | 22   | Once per turn, re-roll your dice                     |
 
-The player's landmark status is shown as a series of four circles, either empty or filled, in their player status area. These are arranged from lowest to highest cost, so a display showing `●○●○` indicates that the player has purchased the Train Station and Amusement Park. 
+The player's landmark status is shown as a series of four circles, either empty or filled, in their player status area. These are arranged from lowest to highest cost, so a display showing `● ○ ● ○` indicates that the player has purchased the Train Station and Amusement Park. 
 
 ---
 
