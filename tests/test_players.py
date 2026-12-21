@@ -194,30 +194,30 @@ class TestWinCondition(unittest.TestCase):
 class TestSetPlayers(unittest.TestCase):
     """Tests for setPlayers() covering all three dispatch branches."""
 
-    def testSetPlayersBotArgs(self):
-        """Verify setPlayers(bots=2) returns 2 ThoughtfulBots."""
-        result = setPlayers(bots=2)
-        self.assertEqual(len(result), 2)
-        self.assertIsInstance(result[0], ThoughtfulBot)
-        self.assertIsInstance(result[1], ThoughtfulBot)
-
-    def testSetPlayersHumanBotArgs(self):
-        """Verify setPlayers(humans=1, bots=1) returns Human followed by ThoughtfulBot."""
-        result = setPlayers(humans=1, bots=1, prompter=PlainTextDisplay())
-        self.assertEqual(len(result), 2)
-        self.assertIsInstance(result[0], Human)
-        self.assertIsInstance(result[1], ThoughtfulBot)
+    def testCountsSeatHumansFirstThenThoughtfulBots(self):
+        """humans= and bots= seat the humans first as Player1.., then ThoughtfulBots as Robo0.., up to four."""
+        cases = {
+            (0, 2): [(ThoughtfulBot, "Robo0"), (ThoughtfulBot, "Robo1")],
+            (1, 1): [(Human, "Player1"), (ThoughtfulBot, "Robo0")],
+            (2, 2): [(Human, "Player1"), (Human, "Player2"), (ThoughtfulBot, "Robo0"), (ThoughtfulBot, "Robo1")],
+        }
+        for (humans, bots), expected in cases.items():
+            with self.subTest(humans=humans, bots=bots):
+                result = setPlayers(humans=humans, bots=bots, prompter=PlainTextDisplay())
+                self.assertEqual([(type(p), p.name) for p in result], expected)
 
     def testSetPlayersRejectsTablesOutsideTwoToFour(self):
-        """setPlayers() raises instead of quietly padding or trimming the table."""
+        """setPlayers() raises instead of quietly padding or trimming the table, and says how many it got."""
         cases = {
-            "bots=1": lambda: setPlayers(bots=1),
-            "humans=3, bots=2": lambda: setPlayers(humans=3, bots=2, prompter=PlainTextDisplay()),
-            "players=1": lambda: setPlayers(1),
-            "players=5": lambda: setPlayers(5),
+            "bots=1": (lambda: setPlayers(bots=1), 1),
+            "humans=1": (lambda: setPlayers(humans=1, prompter=PlainTextDisplay()), 1),
+            "humans=3, bots=2": (lambda: setPlayers(humans=3, bots=2, prompter=PlainTextDisplay()), 5),
+            "players=1": (lambda: setPlayers(1), 1),
+            "players=5": (lambda: setPlayers(5), 5),
+            "one-seat roster": (lambda: setPlayers(roster=[Seat("easy")]), 1),
         }
-        for label, build in cases.items():
-            with self.subTest(label), self.assertRaises(ValueError):
+        for label, (build, count) in cases.items():
+            with self.subTest(label), self.assertRaisesRegex(ValueError, rf"\b{count}\b"):
                 build()
 
     def testSetPlayersIntBounds(self):
@@ -226,8 +226,8 @@ class TestSetPlayers(unittest.TestCase):
         self.assertEqual(len(setPlayers(4)), 4)
 
     def testSetPlayersUnexpectedType(self):
-        """Verify setPlayers(3.14) raises ValueError for an unexpected argument type."""
-        with self.assertRaises(ValueError):
+        """setPlayers(3.14) raises ValueError naming the type it was given."""
+        with self.assertRaisesRegex(ValueError, "float"):
             setPlayers(3.14)  # pyright: ignore[reportArgumentType] -- testing the runtime check
 
     def testSetPlayersWithNothingToBuildFromRaises(self):
