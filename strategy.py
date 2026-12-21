@@ -54,10 +54,15 @@ def _num_dice(player: Player) -> int:
     return 2 if player.hasTrainStation else 1
 
 
+def _p_doubles(player: Player) -> float:
+    """Return P(doubles) on this player's roll: P_DOUBLES with two dice, 0.0 with one (one die cannot roll doubles)."""
+    return P_DOUBLES if _num_dice(player) == 2 else 0.0
+
+
 def _turn_multiplier(player: Player) -> float:
-    """Return the expected turns-per-round multiplier from Amusement Park (doubles re-roll)."""
+    """Return the expected turns per round: Amusement Park repeats the turn on every doubles, so 1 / (1 - P(doubles))."""
     if player.hasAmusementPark:
-        return 1.0 / (1.0 - P_DOUBLES)
+        return 1.0 / (1.0 - _p_doubles(player))
     return 1.0
 
 
@@ -231,12 +236,7 @@ def _train_station_gain(player: Player, players: list[Player], market_cards: lis
 
 
 def portfolio_ev(player: Player, players: list[Player], N: int = 1) -> float:
-    """Return expected total income over N rounds, derived from round_pmf.
-
-    Note: Amusement Park uses the PMF one-bonus-turn approximation (mean = E*(1+P_D)),
-    which differs slightly from the geometric-series formula (E/(1-P_D)) used in older
-    per-card EV calculations. The PMF value is the canonical one.
-    """
+    """Return expected total income over N rounds, derived from round_pmf."""
     return N * pmf_mean(round_pmf(player, players))
 
 
@@ -301,7 +301,8 @@ def delta_coverage(card: Card, owner: Player, players: list[Player]) -> float:
     UpgradeCards with coverage effects:
       Train Station:  unlocks 2-die rolls → cov_2 - cov_1 on owner's turn.
       Radio Tower:    re-roll on miss → (1 - cov) * cov additional hits per turn.
-      Amusement Park: bonus turn on doubles → P_DOUBLES * cov additional hits per turn.
+      Amusement Park: another turn on every doubles → cov * p / (1 - p) additional hits per turn,
+                      where p = P(doubles) (0 on one die, so no gain before Train Station).
       Shopping Mall:  payout multiplier only; zero coverage effect.
     """
     if isinstance(card, UpgradeCard):
@@ -312,7 +313,8 @@ def delta_coverage(card: Card, owner: Player, players: list[Player]) -> float:
             return (1.0 - cov) * cov
         if card.name == "Amusement Park":
             cov = _own_turn_coverage(owner, _num_dice(owner))
-            return P_DOUBLES * cov
+            p = _p_doubles(owner)
+            return cov * p / (1.0 - p)
         return 0.0  # Shopping Mall: pure payout multiplier, no coverage effect
     total = 0.0
     for roller in players:
@@ -378,19 +380,37 @@ def delta_ev(
 #     assuming the mean path.
 
 
-def _apply_amusement_park(base: dict[int, float]) -> dict[int, float]:
-    """Blend a PMF with its 2-turn convolution weighted by P_DOUBLES.
+_AP_EXACT_TURNS: int = 3  # chains this long or longer are folded into the 3-and-4-turn terms
 
-    Models the Amusement Park bonus turn: with probability P_DOUBLES the player
-    takes a second draw from the same distribution; with 1-P_DOUBLES they keep
-    the first. Result mean = E*(1+P_D), which slightly underestimates the true
-    geometric-series value E/(1-P_D).
+
+def _apply_amusement_park(base: dict[int, float], p_doubles: float) -> dict[int, float]:
+    """Income over a chain of Amusement Park turns, where every doubles grants another turn.
+
+    The number of turns K is geometric, P(K = k) = (1 - p) * p**(k - 1), with mean 1 / (1 - p),
+    so mean income is E / (1 - p). That mean is exact even though doubles correlate with the roll
+    (Wald's identity: whether turn i happens depends only on earlier turns); the shape treats
+    each turn's income as independent, which is an approximation.
+
+    Summing the whole series makes the PMF, and every later convolution, many times wider, so
+    it is truncated: turns 1 .. m-1 (m = _AP_EXACT_TURNS) keep their exact weights, and the
+    remaining chains (mass p**(m-1), mean length m + p/(1-p)) are split between exactly m and
+    m+1 turns so the mean stays exactly E / (1 - p). The split needs p/(1-p) <= 1; p is 1/6.
     """
-    two_turns = _convolve(base, base)
-    combined: dict[int, float] = {}
-    for k in set(base) | set(two_turns):
-        combined[k] = (1.0 - P_DOUBLES) * base.get(k, 0.0) + P_DOUBLES * two_turns.get(k, 0.0)
-    return combined
+    if p_doubles == 0.0:
+        return base
+    m = _AP_EXACT_TURNS
+    extra = p_doubles / (1.0 - p_doubles)
+    tail = p_doubles ** (m - 1)
+    weights = [(1.0 - p_doubles) * p_doubles ** (k - 1) for k in range(1, m)]
+    weights += [tail * (1.0 - extra), tail * extra]
+    out: dict[int, float] = {}
+    term = base
+    for i, weight in enumerate(weights):
+        if i:
+            term = _convolve(term, base)
+        for income, prob in term.items():
+            out[income] = out.get(income, 0.0) + weight * prob
+    return out
 
 
 def own_turn_pmf(player: Player, players: list[Player]) -> dict[int, float]:
@@ -398,7 +418,7 @@ def own_turn_pmf(player: Player, players: list[Player]) -> dict[int, float]:
 
     Returns dict[int, float]: income in coins -> probability. Fires: Blue, Green,
     Stadium, TVStation (Business Center contributes 0 coins). Applies: Radio Tower
-    reroll on 0 income; Amusement Park bonus-turn as extra draw from same distribution.
+    reroll on 0 income; Amusement Park's chain of extra turns on doubles (two dice only).
     Train Station: player rolls 2 dice if owned.
     """
     n_dice = _num_dice(player)
@@ -410,16 +430,13 @@ def own_turn_pmf(player: Player, players: list[Player]) -> dict[int, float]:
 
     # Optimal Radio Tower strategy: reroll if income < E_own.
     # P(final=x) = P(x) * (I(x >= mu) + P_reroll), where P_reroll = sum of P(x) for x < mu.
-    if getattr(player, "hasRadioTower", False):
+    if player.hasRadioTower:
         mu = pmf_mean(base)
         p_reroll = sum(px for x, px in base.items() if x < mu)
         base = {x: px * ((1.0 if x >= mu else 0.0) + p_reroll) for x, px in base.items()}
 
-    # Amusement Park: (1-P_D)*base + P_D*convolve(base,base) → mean = E*(1+P_D).
-    # Note: portfolio_ev uses the geometric-series multiplier 1/(1-P_D), so
-    # pmf_mean(round_pmf(...)) only matches portfolio_ev for non-AP players.
-    if getattr(player, "hasAmusementPark", False):
-        base = _apply_amusement_park(base)
+    if player.hasAmusementPark:
+        base = _apply_amusement_park(base, _p_doubles(player))
 
     return base
 
@@ -442,15 +459,15 @@ def opponent_turn_pmf(observer: Player, roller: Player, players: list[Player]) -
 
     Fires: observer's Blue (all rolls), observer's Red (roller's turn only).
     Does not fire: Green, Purple, or observer's Radio Tower (roller's choice).
-    Amusement Park on roller: same one-bonus-turn approximation as own_turn_pmf.
+    Amusement Park on roller: the same chain of extra turns on doubles as own_turn_pmf.
     """
     die_pmf = _die_pmf(_num_dice(roller))
     base: dict[int, float] = {}
     for roll, prob in die_pmf.items():
         income = _opponent_turn_income(observer, roller, roll)
         base[income] = base.get(income, 0.0) + prob
-    if getattr(roller, "hasAmusementPark", False):
-        return _apply_amusement_park(base)
+    if roller.hasAmusementPark:
+        return _apply_amusement_park(base, _p_doubles(roller))
     return base
 
 

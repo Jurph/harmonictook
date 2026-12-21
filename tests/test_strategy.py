@@ -125,15 +125,18 @@ class TestEVGreen(unittest.TestCase):
         card = Green("Always Fires", 3, 1, 8, [1, 2, 3, 4, 5, 6])
         self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 8.0, places=10)
 
-    def test_amusement_park_multiplier(self):
-        """With Amusement Park, green EV is multiplied by (1 + P_DOUBLES) per the PMF model.
+    def test_amusement_park_multiplies_ev_by_expected_turns(self):
+        """On two dice the park repeats the turn on every doubles: 1 / (1 - 1/6) = 1.2 turns, so 8 coins → 9.6."""
+        card = Green("Always Fires", 3, 1, 8, list(range(2, 13)))
+        self.owner.hasTrainStation = True
+        self.owner.hasAmusementPark = True
+        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 9.6, places=9)
 
-        The PMF models Amusement Park as one conditional bonus turn, giving mean = E*(1+P_D).
-        """
+    def test_amusement_park_adds_nothing_on_one_die(self):
+        """One die never rolls doubles, so before the Train Station the park leaves EV unchanged."""
         card = Green("Always Fires", 3, 1, 8, [1, 2, 3, 4, 5, 6])
         self.owner.hasAmusementPark = True
-        expected = 8.0 * (1 + P_DOUBLES)
-        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), expected, places=6)
+        self.assertAlmostEqual(delta_ev(card, self.owner, self.game.players), 8.0, places=10)
 
     def test_convenience_store_with_shopping_mall(self):
         """Convenience Store payout is 3+1=4 when owner has Shopping Mall."""
@@ -593,10 +596,11 @@ class TestCoverageBotChooseCard(unittest.TestCase):
         self.assertAlmostEqual(delta_coverage(card, self.bot, [self.bot]), (1.0 - cov) * cov, places=10)
 
     def test_delta_coverage_amusement_park(self):
-        """Amusement Park coverage = P_DOUBLES * cov for bonus turns on doubles."""
+        """Park coverage gain is cov * p / (1 - p): 0 on one die; on two dice cov 3/36 (rolls 2, 3) → 1/60."""
         card = UpgradeCard("Amusement Park")
-        cov = _own_turn_coverage(self.bot, _num_dice(self.bot))
-        self.assertAlmostEqual(delta_coverage(card, self.bot, [self.bot]), P_DOUBLES * cov, places=10)
+        self.assertEqual(delta_coverage(card, self.bot, [self.bot]), 0.0)
+        self.bot.hasTrainStation = True
+        self.assertAlmostEqual(delta_coverage(card, self.bot, [self.bot]), 1 / 60, places=12)
 
     def test_delta_coverage_shopping_mall(self):
         """Shopping Mall has zero coverage effect."""
@@ -829,20 +833,30 @@ class TestOwnTurnPMFLandmarks(unittest.TestCase):
         self.player.hasRadioTower = True
         self.assertAlmostEqual(pmf_mean(self._pmf()), base_mean, places=10)
 
-    def test_amusement_park_mean_equals_base_times_one_plus_p_doubles(self):
-        """AP PMF mean == base_mean * (1 + P_DOUBLES).
+    def test_amusement_park_chains_turns_until_a_non_double(self):
+        """A card paying 1 on every two-dice roll earns k coins with P = (5/6)(1/6)^(k-1): mean exactly 1.2.
 
-        This is the deliberate PMF underestimate: it models one bonus draw on doubles,
-        not the full geometric series. portfolio_ev uses 1/(1-P_D) for comparison.
+        One and two turns carry their exact geometric weights; longer chains are folded together
+        (see _apply_amusement_park), so only their total mass and the mean are pinned.
         """
-        base_mean = pmf_mean(self._pmf())
+        self.player.deck.deck.clear()
+        every_roll = Blue("Every Roll", 1, 1, 1, list(range(2, 13)))
+        every_roll.owner = self.player
+        self.player.deck.append(every_roll)
+        self.player.hasTrainStation = True
         self.player.hasAmusementPark = True
-        self.assertAlmostEqual(pmf_mean(self._pmf()), base_mean * (1 + P_DOUBLES), places=10)
+        pmf = self._pmf()
+        self.assertAlmostEqual(pmf[1], 5 / 6, places=12)
+        self.assertAlmostEqual(pmf[2], 5 / 36, places=12)
+        self.assertAlmostEqual(sum(p for k, p in pmf.items() if k >= 3), 1 / 36, places=12)
+        self.assertAlmostEqual(pmf_mean(pmf), 1.2, places=12)
+        self.assertAlmostEqual(sum(pmf.values()), 1.0, places=12)
 
-    def test_amusement_park_preserves_total_probability(self):
-        """AP convolution distributes mass between single-turn and double-turn — sum stays 1.0."""
+    def test_amusement_park_does_nothing_on_one_die(self):
+        """One die never rolls doubles: the park leaves the one-die PMF exactly as it was."""
+        base = self._pmf()
         self.player.hasAmusementPark = True
-        self.assertAlmostEqual(sum(self._pmf().values()), 1.0, places=10)
+        self.assertEqual(self._pmf(), base)
 
     def test_train_station_enables_high_roll_income(self):
         """With Train Station, a Blue[9] card can fire; with 1 die, roll 9 is unreachable."""
@@ -908,6 +922,21 @@ class TestOpponentTurnPMF(unittest.TestCase):
         pmf = opponent_turn_pmf(self.observer, self.roller, self.game.players)
         self.assertEqual(set(pmf.keys()), {0})
         self.assertAlmostEqual(pmf[0], 1.0, places=10)
+
+    def test_roller_amusement_park_repeats_observer_income(self):
+        """Each extra turn the roller earns from doubles pays the observer's Blue again; one die earns none."""
+        every_roll = Blue("Every Roll", 1, 1, 1, list(range(1, 13)))
+        every_roll.owner = self.observer
+        self.observer.deck.append(every_roll)
+        self.roller.hasAmusementPark = True
+        one_die = opponent_turn_pmf(self.observer, self.roller, self.game.players)
+        self.assertEqual(set(one_die), {1})
+        self.assertAlmostEqual(one_die[1], 1.0, places=12)
+        self.roller.hasTrainStation = True
+        pmf = opponent_turn_pmf(self.observer, self.roller, self.game.players)
+        self.assertAlmostEqual(pmf[1], 5 / 6, places=12)
+        self.assertAlmostEqual(pmf[2], 5 / 36, places=12)
+        self.assertAlmostEqual(pmf_mean(pmf), 1.2, places=12)
 
     def test_sum_always_one(self):
         """opponent_turn_pmf probabilities sum to 1.0 for any card combination."""
@@ -1250,14 +1279,13 @@ class TestStrategyCoveragePaths(unittest.TestCase):
     # _turn_multiplier AP branch — exercised via coverage_value
     # ------------------------------------------------------------------
     def test_coverage_value_green_with_amusement_park(self):
-        """coverage_value for a Green card with Amusement Park uses the turn multiplier > 1."""
+        """Bakery [2, 3] with the park: 2/6 on one die (no doubles), 3/36 × 1.2 = 0.1 on two dice."""
         self.player.hasAmusementPark = True
         card = Green("Bakery", 3, 1, 1, [2, 3])
         card.owner = self.player
-        cov_ap = coverage_value(card, self.player, self.game.players)
-        self.player.hasAmusementPark = False
-        cov_no_ap = coverage_value(card, self.player, self.game.players)
-        self.assertGreater(cov_ap, cov_no_ap, "AP multiplier must increase coverage_value")
+        self.assertAlmostEqual(coverage_value(card, self.player, self.game.players), 2 / 6, places=12)
+        self.player.hasTrainStation = True
+        self.assertAlmostEqual(coverage_value(card, self.player, self.game.players), 0.1, places=12)
 
     # ------------------------------------------------------------------
     # delta_coverage — Red card fires on opponents' turns only
