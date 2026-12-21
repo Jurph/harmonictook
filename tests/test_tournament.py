@@ -40,6 +40,51 @@ def _tp(label: str, rating: float = 1500.0) -> TournamentPlayer:
     return TournamentPlayer(label=label, player_factory=Bot, rating=rating)
 
 
+class TestGlicko(unittest.TestCase):
+    """Glicko-1 math against the worked example in Glickman, "The Glicko system" (1995).
+
+    Player r=1500, RD=200 plays three opponents in one rating period:
+    beats (1400, RD 30), loses to (1550, RD 100), loses to (1700, RD 300).
+    The paper's published values are rounded; places/delta below match its precision.
+    """
+
+    EXAMPLE = [(1400.0, 30.0, 1.0), (1550.0, 100.0, 0.0), (1700.0, 300.0, 0.0)]
+
+    def test_g_matches_reference_values(self):
+        """g(RD) discounts an uncertain opponent: 0.9955, 0.9531, 0.7242 for RD 30, 100, 300."""
+        for rd, expected in ((30.0, 0.9955), (100.0, 0.9531), (300.0, 0.7242)):
+            with self.subTest(rd=rd):
+                self.assertAlmostEqual(tournament._glicko_g(rd), expected, places=4)
+
+    def test_expected_score_matches_reference_values(self):
+        """E against each example opponent is 0.639, 0.432, 0.303."""
+        for (r_j, rd_j, _), expected in zip(self.EXAMPLE, (0.639, 0.432, 0.303)):
+            with self.subTest(opponent=r_j):
+                self.assertAlmostEqual(tournament._glicko_e(1500.0, r_j, rd_j), expected, places=3)
+
+    def test_400_point_gap_is_ten_to_one_odds(self):
+        """The rating scale's definition: against a certain opponent (RD 0, g = 1), +400 points means 10:1 odds."""
+        self.assertEqual(tournament._glicko_g(0.0), 1.0)
+        self.assertAlmostEqual(tournament._glicko_e(1900.0, 1500.0, 0.0), 10.0 / 11.0, places=9)
+        self.assertAlmostEqual(tournament._glicko_e(1100.0, 1500.0, 0.0), 1.0 / 11.0, places=9)
+
+    def test_update_matches_worked_example(self):
+        """One rating period takes the example player to r' = 1464, RD' = 151.4."""
+        new_r, new_rd = tournament._glicko_update(1500.0, 200.0, self.EXAMPLE)
+        self.assertAlmostEqual(new_r, 1464.0, delta=0.5)
+        self.assertAlmostEqual(new_rd, 151.4, delta=0.05)
+
+    def test_rd_never_drops_below_floor(self):
+        """A long run of games against well-known opponents stops RD at the floor, not below it."""
+        results = [(1500.0, 30.0, 0.5)] * 200
+        _, new_rd = tournament._glicko_update(1500.0, 60.0, results)
+        self.assertEqual(new_rd, tournament._GLICKO_RD_MIN)
+
+    def test_no_games_leaves_rating_and_rd_unchanged(self):
+        """A period with no games changes nothing: RD does not grow while a player sits out (see #34)."""
+        self.assertEqual(tournament._glicko_update(1612.5, 87.0, []), (1612.5, 87.0))
+
+
 class TestMakeEvbot(unittest.TestCase):
     """make_evbot factory helper."""
 

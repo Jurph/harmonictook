@@ -55,6 +55,9 @@ def _glicko_update(r: float, rd: float, results: list[tuple[float, float, float]
     results: list of (r_j, rd_j, s_j) for each opponent faced this period.
     s_j is 1.0 (win), 0.5 (draw), or 0.0 (loss).
     Returns (new_rating, new_rd).
+
+    Unlike Glickman's full system, RD never grows between periods (no c²·t inflation
+    step): it only shrinks, down to _GLICKO_RD_MIN. See #34 for why that is acceptable here.
     """
     if not results:
         return r, rd
