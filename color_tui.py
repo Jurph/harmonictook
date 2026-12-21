@@ -158,7 +158,7 @@ def _player_markup(
 ) -> str:  # pragma: no mutate block
     marker = "▶" if active else " "
     summary = "".join(f"\n[bold #FFD700]{escape(line)}[/]" for line in outcome)
-    return f"{marker} {name}\n  {coins} coins\n{cards}{summary}\n{landmarks}"
+    return f"{marker} {name}\n  {coins} coins\n{cards}\n{landmarks}{summary}"
 
 
 def _turn_outcomes(events: list[Event], names: list[str]) -> dict[str, tuple[str, ...]]:

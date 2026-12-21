@@ -150,14 +150,16 @@ class TestPlayerMarkup(unittest.TestCase):
         self.assertIn("[green]■■[/green]", result)
         self.assertIn("● ○ ○ ○", result)
 
-    def test_outcome_lines_sit_between_the_dice_grid_and_landmarks(self):
-        """Roll outcome lines follow the 1–12 grid, one per line, before the landmark row."""
+    def test_outcome_lines_come_last_so_the_board_never_moves(self):
+        """The grid and landmark rows keep their places; roll outcome lines follow them, one per line."""
+        plain = self.markup("Alice", 0, "GRID", "LANDMARKS", active=True).split("\n")
         result = self.markup("Alice", 0, "GRID", "LANDMARKS", active=True, outcome=("Rolled 6", "No payout"))
         lines = result.split("\n")
-        grid = lines.index("GRID")
-        self.assertIn("Rolled 6", lines[grid + 1])
-        self.assertIn("No payout", lines[grid + 2])
-        self.assertEqual(lines[grid + 3], "LANDMARKS")
+        self.assertEqual(lines[: len(plain)], plain)
+        self.assertEqual(lines[len(plain) - 1], "LANDMARKS")
+        self.assertIn("Rolled 6", lines[len(plain)])
+        self.assertIn("No payout", lines[len(plain) + 1])
+        self.assertEqual(len(lines), len(plain) + 2)
 
 
 class TestTurnOutcomes(unittest.TestCase):
