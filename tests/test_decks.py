@@ -44,6 +44,16 @@ class TestStoreOperations(unittest.TestCase):
         self.assertIn("Bakery", names)
         self.assertEqual(len(names), 2)
 
+    def testFreqCountsEachDistinctCard(self):
+        """freq() maps each distinct card to its number of copies."""
+        freq = TableDeck().freq()
+        self.assertEqual(
+            {card.name: count for card, count in freq.items()}, {name: row[-1] for name, row in CATALOGUE.items()}
+        )
+        self.assertEqual(
+            {card.name: count for card, count in self.bot.deck.freq().items()}, {"Wheat Field": 1, "Bakery": 1}
+        )
+
     def testTableDeckMatchesTheRulebook(self):
         """Every market card has its rulebook class, category, cost, payout, rolls, multiplier and copy count."""
         deck = TableDeck().deck

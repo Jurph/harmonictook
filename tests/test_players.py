@@ -2,8 +2,9 @@
 # -*- coding: UTF-8 -*-
 # tests/test_players.py — Player creation, bank, dice, buying, and win condition tests
 
+import random
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from bots import (
     CoverageBot,
@@ -233,6 +234,27 @@ class TestSetPlayers(unittest.TestCase):
         """setPlayers() never falls back to asking questions; with no roster or counts it raises."""
         with self.assertRaises(ValueError):
             setPlayers()
+
+    def testEachSeatKindDrawsFromItsOwnPool(self):
+        """Each bot seat draws its class at random from that difficulty's pool, with its weights.
+
+        The draw stays random; the test only watches what each seat asks random for.
+        """
+        with patch.object(random, "choice", wraps=random.choice) as choice, patch.object(
+            random, "choices", wraps=random.choices
+        ) as choices:
+            players = setPlayers(roster=[Seat("hard"), Seat("medium"), Seat("easy"), Seat("surprise")])
+        hard = [FromageBot, ImpatientBot]
+        medium = [MarathonBot, EVBot, ThoughtfulBot]
+        easy = [CoverageBot, Bot]
+        surprise = [ThoughtfulBot, MarathonBot, ImpatientBot, EVBot, CoverageBot, FromageBot, KinematicBot]
+        self.assertEqual(choices.call_args_list, [call(hard, weights=[50, 50]), call(easy, weights=[75, 25])])
+        # Bots also draw their own names with random.choice; keep only the class draws.
+        class_draws = [c for c in choice.call_args_list if all(isinstance(x, type) for x in c.args[0])]
+        self.assertEqual(class_draws, [call(medium), call(surprise)])
+        self.assertEqual(len(players), 4)
+        for player, pool in zip(players, (hard, medium, easy, surprise)):
+            self.assertIn(type(player), pool)
 
     def testRosterBuildsEachSeatKind(self):
         """Each seat kind becomes a player of the matching difficulty, in seat order, keeping chosen names."""
