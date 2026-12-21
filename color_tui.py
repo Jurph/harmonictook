@@ -153,9 +153,73 @@ _PLACEHOLDER_IO = "[1] Buy a card   [2] Pass   [3] Show available cards"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _player_markup(name: str, coins: int, cards: str, landmarks: str, active: bool) -> str:  # pragma: no mutate block
+def _player_markup(
+    name: str, coins: int, cards: str, landmarks: str, active: bool, outcome: tuple[str, ...] = ()
+) -> str:  # pragma: no mutate block
     marker = "▶" if active else " "
-    return f"{marker} {name}\n  {coins} coins\n{cards}\n{landmarks}"
+    summary = "".join(f"\n[bold #FFD700]{escape(line)}[/]" for line in outcome)
+    return f"{marker} {name}\n  {coins} coins\n{cards}{summary}\n{landmarks}"
+
+
+def _turn_outcomes(events: list[Event], names: list[str]) -> dict[str, tuple[str, ...]]:
+    """What the current turn's roll did to each player, as short panel lines.
+
+    The roller gets two lines ("Rolled 6", then "Steal 5 (TV Station)" or "No payout"); everyone
+    else one ("6: -5 (TV Station)", "6: no payout"), plus a second when a gain and a loss both land.
+    Empty until the turn's dice settle.
+    events is everything since the turn started; a Radio Tower re-roll replaces the roll.
+    """
+    roller = ""
+    roll: int | None = None
+    doubles = False
+    # per player: (label, amount, card); label is "+", "-", a roller's verb, or a swap's full text
+    parts: dict[str, list[tuple[str, int, str]]] = {}
+    for e in events:
+        if e.type == "turn_start":
+            roller, roll, parts = e.player, None, {}
+        elif e.type == "roll":
+            roller, roll, doubles, parts = e.player, e.value, e.is_doubles, {}
+        elif e.type == "payout":
+            parts.setdefault(e.player, []).append(("+", e.value, e.card))
+        elif e.type == "bc_bot_payout":
+            parts.setdefault(e.player, []).append(("+", e.value, "Business Center"))
+        elif e.type in ("steal", "collect"):
+            verb = "Steal" if e.type == "steal" else "Collect"
+            parts.setdefault(e.player, []).append((verb if e.player == roller else "+", e.value, e.card))
+            parts.setdefault(e.target, []).append(("-", e.value, e.card))
+        elif e.type == "bc_swap":
+            parts.setdefault(e.player, []).append((f"Swapped {e.card} for {e.target_card}", 0, ""))
+            parts.setdefault(e.target, []).append((f"Swapped {e.target_card} for {e.card}", 0, ""))
+    if roll is None:
+        return {}
+
+    def summarize(entries: list[tuple[str, int, str]]) -> list[str]:
+        amounts: dict[str, int] = {}
+        cards: dict[str, list[str]] = {}
+        for label, amount, card in entries:
+            amounts[label] = amounts.get(label, 0) + amount
+            if card and card not in cards.setdefault(label, []):
+                cards[label].append(card)
+        pieces = []
+        for label, amount in amounts.items():
+            if label in ("+", "-"):
+                pieces.append(f"{label}{amount} ({', '.join(cards[label])})")
+            elif label in ("Steal", "Collect"):
+                pieces.append(f"{label} {amount} ({', '.join(cards[label])})")
+            else:
+                pieces.append(label)
+        return pieces
+
+    outcomes: dict[str, tuple[str, ...]] = {}
+    for name in names:
+        pieces = summarize(parts.get(name, []))
+        if name == roller:
+            outcomes[name] = (f"Rolled {roll}" + (" (doubles)" if doubles else ""), ", ".join(pieces) or "No payout")
+        elif len(pieces) > 1:
+            outcomes[name] = (f"{roll}: {pieces[0]}", ", ".join(pieces[1:]))
+        else:
+            outcomes[name] = (f"{roll}: {pieces[0] if pieces else 'no payout'}",)
+    return outcomes
 
 
 def _cards_markup(player: object) -> str:  # pragma: no mutate block
@@ -348,7 +412,7 @@ class HarmonicTookApp(App):
     BINDINGS = [("q", "quit", "Quit")]
     CSS = """
     #main { height: auto; }
-    #player-area { height: 18; }
+    #player-area { height: 19; }  /* 15 lines of board + 2 roll-outcome lines + border */
     #bottom-area { height: 1fr; }
     """
 
@@ -369,6 +433,7 @@ class HarmonicTookApp(App):
         self._last_prompt: str = ""
         self._prompt_formatter: Callable[..., str] = str
         self._autoplay = autoplay
+        self._turn_events: list[Event] = []  # since the current turn started, for the panels' outcome lines
         self.new_match_requested: bool = False
         self.game_display = ColorTUIDisplay(self)
         self.game: Game | None = make_game(self.game_display) if make_game is not None else None
@@ -405,21 +470,32 @@ class HarmonicTookApp(App):
                 log.write(line)
 
     def add_events(self, events: list[Event]) -> None:
-        """Write renderable events to the EventLog; silent events are dropped."""
+        """Write renderable events to the EventLog (silent ones are dropped) and refresh the roll outcomes."""
         log = self.query_one(EventLog)
         for event in events:
+            if event.type == "turn_start":
+                self._turn_events = []
+            self._turn_events.append(event)
             text = _event_to_str(event)
             if text is not None:
                 log.write(text)
+        if self.game is not None:
+            self.update_state(self.game)
 
     def update_state(self, game: Game) -> None:
         """Repopulate all panels from current game state. Safe to call from any thread."""
         self.query_one(MarketPanel).update(_market_markup(game))
 
         active_player = game.get_current_player()
+        outcomes = _turn_outcomes(self._turn_events, [p.name for p in game.players])
         for panel, player in zip(self.query(PlayerPanel), game.players):
             is_active = player is active_player
             state = game.get_player_state(player)
+            width = panel.content_size.width  # 0 before the first layout
+            outcome = tuple(
+                line if width <= 0 or len(line) <= width else line[: width - 1] + "…"
+                for line in outcomes.get(player.name, ())
+            )
             panel.update(
                 _player_markup(
                     state["name"],
@@ -427,6 +503,7 @@ class HarmonicTookApp(App):
                     _cards_markup(player),
                     _landmarks_markup(player),
                     active=is_active,
+                    outcome=outcome,
                 )
             )
             panel.set_class(is_active, "active")

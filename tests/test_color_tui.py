@@ -150,6 +150,112 @@ class TestPlayerMarkup(unittest.TestCase):
         self.assertIn("[green]■■[/green]", result)
         self.assertIn("● ○ ○ ○", result)
 
+    def test_outcome_lines_sit_between_the_dice_grid_and_landmarks(self):
+        """Roll outcome lines follow the 1–12 grid, one per line, before the landmark row."""
+        result = self.markup("Alice", 0, "GRID", "LANDMARKS", active=True, outcome=("Rolled 6", "No payout"))
+        lines = result.split("\n")
+        grid = lines.index("GRID")
+        self.assertIn("Rolled 6", lines[grid + 1])
+        self.assertIn("No payout", lines[grid + 2])
+        self.assertEqual(lines[grid + 3], "LANDMARKS")
+
+
+class TestTurnOutcomes(unittest.TestCase):
+    """_turn_outcomes(): what the current roll did to each player, as panel lines."""
+
+    NAMES = ["Ann", "Ben", "Cy"]
+
+    def outcomes(self, *events: Event) -> dict:
+        from color_tui import _turn_outcomes  # noqa: PLC0415
+
+        return _turn_outcomes([Event(type="turn_start", player="Ann"), *events], self.NAMES)
+
+    def test_nothing_to_show_before_the_dice_settle(self):
+        self.assertEqual(self.outcomes(), {})
+
+    def test_tv_station_steal(self):
+        """The roller's steal, the victim's loss, and a bystander's empty roll."""
+        result = self.outcomes(
+            Event(type="roll", player="Ann", value=6),
+            Event(type="steal_activate", player="Ann"),
+            Event(type="steal_target", player="Ann", target="Ben"),
+            Event(type="steal", player="Ann", target="Ben", card="TV Station", value=5),
+        )
+        self.assertEqual(
+            result,
+            {
+                "Ann": ("Rolled 6", "Steal 5 (TV Station)"),
+                "Ben": ("6: -5 (TV Station)",),
+                "Cy": ("6: no payout",),
+            },
+        )
+
+    def test_roller_gains_and_losses_and_another_players_cafe(self):
+        """Gains and losses sum separately; a non-roller's steal shows as a plain gain."""
+        result = self.outcomes(
+            Event(type="roll", player="Ann", value=3),
+            Event(type="payout", player="Ann", card="Bakery", value=1),
+            Event(type="payout", player="Ann", card="Bakery", value=1),
+            Event(type="steal", player="Ben", target="Ann", card="Cafe", value=1),
+            Event(type="steal", player="Ben", target="Ann", card="Family Restaurant", value=2),
+        )
+        self.assertEqual(result["Ann"], ("Rolled 3", "+2 (Bakery), -3 (Cafe, Family Restaurant)"))
+        self.assertEqual(result["Ben"], ("3: +3 (Cafe, Family Restaurant)",))
+
+    def test_stadium_collects_add_up(self):
+        result = self.outcomes(
+            Event(type="roll", player="Ann", value=6),
+            Event(type="collect", player="Ann", target="Ben", card="Stadium", value=2),
+            Event(type="collect", player="Ann", target="Cy", card="Stadium", value=1),
+        )
+        self.assertEqual(result["Ann"], ("Rolled 6", "Collect 3 (Stadium)"))
+        self.assertEqual(result["Cy"], ("6: -1 (Stadium)",))
+
+    def test_a_bystander_who_gains_and_loses_gets_a_second_line(self):
+        result = self.outcomes(
+            Event(type="roll", player="Ann", value=6),
+            Event(type="collect", player="Ann", target="Ben", card="Stadium", value=2),
+            Event(type="payout", player="Ben", card="Wheat Field", value=1),
+        )
+        self.assertEqual(result["Ann"], ("Rolled 6", "Collect 2 (Stadium)"))
+        self.assertEqual(result["Ben"], ("6: -2 (Stadium)", "+1 (Wheat Field)"))
+
+    def test_business_center(self):
+        """A swap names both cards from each side; a declined swap pays the roller."""
+        swap = self.outcomes(
+            Event(type="roll", player="Ann", value=6),
+            Event(type="bc_swap", player="Ann", card="Ranch", target="Cy", target_card="Mine"),
+        )
+        self.assertEqual(swap["Ann"], ("Rolled 6", "Swapped Ranch for Mine"))
+        self.assertEqual(swap["Cy"], ("6: Swapped Mine for Ranch",))
+        paid = self.outcomes(
+            Event(type="roll", player="Ann", value=6),
+            Event(type="bc_bot_payout", player="Ann", value=5),
+        )
+        self.assertEqual(paid["Ann"], ("Rolled 6", "+5 (Business Center)"))
+
+    def test_reroll_and_doubles(self):
+        """A Radio Tower re-roll replaces the first roll; doubles are called out."""
+        result = self.outcomes(
+            Event(type="roll", player="Ann", value=2),
+            Event(type="reroll", player="Ann"),
+            Event(type="roll", player="Ann", value=8, is_doubles=True),
+            Event(type="payout", player="Ben", card="Furniture Factory", value=3),
+        )
+        self.assertEqual(result["Ann"], ("Rolled 8 (doubles)", "No payout"))
+        self.assertEqual(result["Ben"], ("8: +3 (Furniture Factory)",))
+
+    def test_a_new_turn_starts_blank(self):
+        from color_tui import _turn_outcomes  # noqa: PLC0415
+
+        events = [
+            Event(type="turn_start", player="Ann"),
+            Event(type="roll", player="Ann", value=1),
+            Event(type="payout", player="Ann", card="Wheat Field", value=1),
+            Event(type="turn_start", player="Ben"),
+        ]
+        self.assertEqual(_turn_outcomes(events, self.NAMES), {})
+
 
 @pytest.mark.slow
 class TestHarmonicTookAppLayout(unittest.IsolatedAsyncioTestCase):
@@ -448,6 +554,27 @@ class TestHarmonicTookAppUpdateState(unittest.IsolatedAsyncioTestCase):
                 app = _static_app(Game(players=n))
                 async with app.run_test(size=(120, 40)):
                     self.assertEqual(len(app.query(PlayerPanel)), n)
+
+    async def test_events_put_the_roll_outcome_on_each_panel(self):
+        """After a roll, the roller's panel shows the roll and what it paid; others show their result."""
+        from color_tui import PlayerPanel  # noqa: PLC0415
+
+        game = Game(players=2)
+        ann, ben = (p.name for p in game.players)
+        app = _static_app(game)
+        async with app.run_test(size=(120, 40)) as pilot:
+            app.add_events(
+                [
+                    Event(type="turn_start", player=ann),
+                    Event(type="roll", player=ann, value=1),
+                    Event(type="payout", player=ben, card="Wheat Field", value=1),
+                ]
+            )
+            await pilot.pause()
+            first, second = (self._panel_content(p) for p in app.query(PlayerPanel))
+            self.assertIn("Rolled 1", first)
+            self.assertIn("No payout", first)
+            self.assertIn("1: +1 (Wheat Field)", second)
 
     async def test_show_state_via_display_updates_market(self):
         """The app's ColorTUIDisplay.show_state() refreshes the market panel."""
