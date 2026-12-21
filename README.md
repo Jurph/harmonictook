@@ -1,4 +1,4 @@
-**Harmonic Took** is a multiplayer city building game that might remind you of other multiplayer city building card games you might have played. But it's not that game! It's not really multiplayer, and it's not complete, and it doesn't include all of the fun stuff the game includes just yet. 
+**Harmonic Took** is a multiplayer city building game that might remind you of other multiplayer city building card games you might have played. But it's not that game! It's just barely multiplayer, featuring hot-seat and robot players. 
 
 # What?
 `h a r m o n i c t o o k`   
@@ -16,12 +16,12 @@
 [![CircleCI Badge](https://circleci.com/gh/Jurph/harmonictook.svg?style=shield&circletoken=865dd863ff6582b56c01424e84fdeedfbc0e0d8e)](https://app.circleci.com/pipelines/github/Jurph/harmonictook)
 [![codecov](https://codecov.io/gh/Jurph/harmonictook/branch/main/graph/badge.svg)](https://codecov.io/gh/Jurph/harmonictook)
 
-# Latest: v1.0.0 Released 
+# Latest: v1.0.1 Released 
 
 The game runs in native python (3.8 and newer) with no installation required for plain monochrome text mode. Type `harmonictook.py` to run the game in a terminal window. You can also run `tournament.py` to test new bot strategies against each other in a Swiss tournament (use `--days N` for a longer event and `--seed N` for a reproducible one) to really find out which bot strategy is best. The game also includes a more colorful terminal version available with `harmonictook.py --mode color` that requires a few imports first (see **Installation** below). 
 
-![Screenshot of v0.9.2 gameplay](docs/gameplay.PNG)
-*Screenshot of v0.9.2 gameplay* 
+![Screenshot of v1.0.1 gameplay](docs/gameplay.PNG)
+*Screenshot of v1.0.1 gameplay* 
 
 ## Installation
 
@@ -95,7 +95,7 @@ All of the cards work correctly, including the logic from the Business Center (c
 
 Harmonictook has a lot of luck involved. Even the hardest bots can be beaten with decent strategy and hot dice! 
 
-**An arena where you can grow your own bots.** These bots were built by analyzing the results of `tournament.py`, which pits computer opponents against one another in a multi-day Swiss-style tournament. In the default, a field of bots divisible by 12 square off in random pairs, then seeded pairs, then triples, then staggered/striped 4-player tables. A metric called Estimated Rounds Until Victory (ERUV) is calculated at the game's conclusion, which looks at how many monuments a player still needed to buy, their costs, the player's coins, and the expected coins-per-turn the player's cards were generating; pairwise wins & losses are assessed on ERUV scores, and then Glicko scores are calculated. The `--records` and `--stats` command-line options allow per-game JSONL summaries and statistics, respectively. 
+**An arena where you can grow your own bots.** These bots were built by analyzing the results of `tournament.py`, which pits computer opponents against one another in a multi-day Swiss-style tournament. In the default, a field of bots divisible by 12 square off in random pairs, then seeded pairs, then triples, then staggered/striped 4-player tables. A metric called Estimated Rounds Until Victory (ERUV) is calculated at the game's conclusion, which looks at how many monuments a player still needed to buy, their costs, the player's coins, and the expected coins-per-turn the player's cards were generating; pairwise wins & losses are assessed on ERUV scores, and then Glicko scores (a player-strength metric similar to Elo) are calculated. The `--records` and `--stats` command-line options allow per-game JSONL summaries and statistics, respectively. 
 
 If you want to write your own bots, the `Player()` class is subclassed into `Human()` and `Bot()`. Because `Bot()` is already a working class, any methods you don't implement on e.g. `class CustomBot(Bot)` will be inherited from the parent class. There are lots of methods in `bots.py` and `strategy.py` to help your bot calculate its next move. 
 
@@ -108,8 +108,10 @@ If you want to write your own bots, the `Player()` class is subclassed into `Hum
 - Gameplay 
   - Consider limited-market variant where only 8 or 10 unique cards are available (until a pile is depleted)
   - Cheat codes (?!) 
-  - Persistent local high scores and Elo 
+  - Persistent local high scores and Elo/Glicko ratings  
   - Allow humans to compete in different Tournaments (2-player bracket vs. Easy, 4-player Swiss vs. Medium, etc.)
+  - Provide an API through which LLM agents can compete 
+  - Network multiplayer 
 
 # The Rules
 
@@ -239,6 +241,8 @@ only to get all four before your opponents can do the same.
 | Amusement Park | 16   | Rolling doubles gives you an extra turn              |
 | Radio Tower    | 22   | Once per turn, re-roll your dice                     |
 
+The player's landmark status is shown as a series of four circles, either empty or filled, in their player status area. These are arranged from lowest to highest cost, so a display showing `●○●○` indicates that the player has purchased the Train Station and Amusement Park. 
+
 ---
 
 ## Win Condition
@@ -250,4 +254,4 @@ immediately.
 
 ## Example Turn: 
 
-> *Alice owns two Wheat Fields, a Ranch, and two Bakeries, and currently has 2 coins. Her competitors also own two Wheat Fields and a Bakery. One opponent, Bob, owns a Café. She rolls a 3. The Café activates first, so Alice gives Bob 1 coin. There are no blue cards that activate on a 3. Green cards activate next: Alice's Bakeries both activate on a 3, each paying her 1 coin from the bank. There are no purple cards that activate on a 3. Alice now has 3 coins, and can buy any property costing 3 or less. She eyes the Convenience Store and the Forest. Remembering that later in the game players roll 2d6 instead of 1d6, she opts for the Forest, since rolling a 5 with two dice is slightly more common than rolling a 4 with two dice.* 
+> *Alice owns two Wheat Fields, a Ranch, and two Bakeries, and currently has 2 coins. Her competitors also own two Wheat Fields and a Bakery. One opponent, Bob, owns a Café. She rolls a 3. The Café activates first, so Alice gives Bob 1 coin. There are no blue cards that activate on a 3. Green cards activate next: Alice's Bakeries both activate on a 3, each paying her 1 coin from the bank. There are no purple cards that activate on a 3. Alice now has 3 coins, and can buy any property costing 3 or less. She eyes the Convenience Store and the Forest. Remembering that later in the game players roll 2d6 instead of 1d6, she opts for the Forest, since rolling a 5 with two dice is slightly more common than rolling a 4 with two dice.*   
