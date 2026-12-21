@@ -153,12 +153,12 @@ _PLACEHOLDER_IO = "[1] Buy a card   [2] Pass   [3] Show available cards"
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _player_markup(name: str, coins: int, cards: str, landmarks: str, active: bool) -> str:
+def _player_markup(name: str, coins: int, cards: str, landmarks: str, active: bool) -> str:  # pragma: no mutate block
     marker = "▶" if active else " "
     return f"{marker} {name}\n  {coins} coins\n{cards}\n{landmarks}"
 
 
-def _cards_markup(player: object) -> str:
+def _cards_markup(player: object) -> str:  # pragma: no mutate block
     """12-row die-coverage grid: one row per face (1–12), colored by card type."""
     deck = player.deck.deck  # type: ignore[attr-defined]
     lines: list[str] = []
@@ -182,7 +182,7 @@ def _cards_markup(player: object) -> str:
     return "\n".join(lines)
 
 
-def _landmarks_markup(player: object) -> str:
+def _landmarks_markup(player: object) -> str:  # pragma: no mutate block
     """Produce ● ○ symbols for each of the four landmark slots."""
     flags = [
         player.hasTrainStation,  # type: ignore[attr-defined]
@@ -193,7 +193,7 @@ def _landmarks_markup(player: object) -> str:
     return " ".join("[#FF8700]●[/#FF8700]" if f else "[dim]○[/dim]" for f in flags)
 
 
-def _market_markup(game: Game) -> str:
+def _market_markup(game: Game) -> str:  # pragma: no mutate block
     """Three-column market: face │ name │ colored stack bar │ price.
 
     Cards sorted by die face, arranged column-major (read down each column).

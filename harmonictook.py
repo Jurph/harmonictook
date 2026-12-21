@@ -428,7 +428,7 @@ class Card:
         self.category = None  # Categories from the list below
         self.multiplies = None  # Also categories
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Return a plain-English description of this card's effect for display in purchase menus."""
         return ""
 
@@ -460,7 +460,7 @@ class Card:
     def __hash__(self) -> int:
         return hash((self.name, self.category, self.cost))
 
-    def __str__(self) -> str:
+    def __str__(self) -> str:  # pragma: no mutate block
         categories = {1: "|🌽|", 2: "|🐄|", 3: "|🏪|", 4: "|☕|", 5: "|⚙️| ", 6: "|🏭|", 7: "|🗼|", 8: "|🍎|"}
         # WARNING: In Unicode, the "gear" emoji is decorated with U+FE0F, an invisible zero-space
         # codepoint. Its full name is 'U+2699 U+FE0F'. Calls to format() double-count it when
@@ -484,7 +484,7 @@ class Green(Card):
 
     _category_names = {1: "Grain", 2: "Ranch", 3: "Bakery", 4: "Café", 5: "Gear", 6: "Factory", 7: "Major", 8: "Fruit"}
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Describe this Green card's effect; factory cards name the category they multiply."""
         if self.multiplies:
             cat = self._category_names.get(self.multiplies, f"cat-{self.multiplies}")
@@ -528,7 +528,7 @@ class Red(Card):
         self.payout = payout
         self.hitsOn = hitsOn
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Describe this Red card's steal effect; notes Shopping Mall bonus where applicable."""
         suffix = " (+1 with Shopping Mall)" if self.name in ("Cafe", "Family Restaurant") else ""
         return f"Steals {self.payout} coin(s) from the roller on their turn{suffix}"
@@ -557,7 +557,7 @@ class Blue(Card):
         self.payout = payout
         self.hitsOn = hitsOn
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Describe this Blue card's passive income effect."""
         return f"Pays {self.payout} coin(s) to owner on any player's roll"
 
@@ -578,7 +578,7 @@ class Stadium(Card):
         self.hitsOn = [6]
         self.payout = 2
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Describe the Stadium's collect-from-all effect."""
         return f"Collect {self.payout} coins from EACH player when you roll 6"
 
@@ -605,7 +605,7 @@ class TVStation(Card):
         self.hitsOn = [6]
         self.payout = 5
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Describe the TV Station's targeted-steal effect."""
         return f"Steal {self.payout} coins from a chosen player when you roll 6"
 
@@ -639,7 +639,7 @@ class BusinessCenter(Card):
         self.hitsOn = [6]
         self.payout = 0
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Describe the Business Center's card-swap effect."""
         return "Swap one of your cards with any player's card when you roll 6"
 
@@ -696,7 +696,7 @@ class UpgradeCard(Card):
         "Radio Tower": "Once per turn, reroll your dice",
     }
 
-    def describe(self) -> str:
+    def describe(self) -> str:  # pragma: no mutate block
         """Return the permanent ability description for this landmark card."""
         return self._descriptions.get(self.name, "")
 
@@ -756,7 +756,7 @@ class PlayerDeck(Store):
         for card in self.deck:
             card.owner = self.owner
 
-    def __str__(self) -> str:
+    def __str__(self) -> str:  # pragma: no mutate block
         decktext = ""
         for card in self.deck:
             if isinstance(card, (Red, Green, Blue)):
@@ -932,7 +932,7 @@ def setPlayers(
     return playerlist
 
 
-def deck_to_string(deckObject: Store) -> str:
+def deck_to_string(deckObject: Store) -> str:  # pragma: no mutate block
     """Return a formatted frequency table for the given Store's cards as a string."""
     f = deckObject.freq()
     rowstring = ""
@@ -1024,7 +1024,7 @@ class PlainTextDisplay(Renderer, TextInput):
             if event.type not in self.SILENT_EVENTS:
                 self._render(event)
 
-    def show_state(self, game: Game) -> None:
+    def show_state(self, game: Game) -> None:  # pragma: no mutate block
         """Print a one-line summary per player and a market listing."""
         for player in game.players:
             marker = "→" if player is game.get_current_player() else " "

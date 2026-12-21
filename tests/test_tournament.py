@@ -17,7 +17,7 @@ from unittest.mock import patch
 import pytest
 
 import tournament
-from bots import EVBot, ThoughtfulBot
+from bots import CoverageBot, EVBot, FromageBot, ImpatientBot, KinematicBot, MarathonBot, ThoughtfulBot
 from events import Event
 from harmonictook import Blue, Bot, Game, PassBot, UpgradeCard
 from tournament import (
@@ -493,22 +493,35 @@ class TestSwissTournament(unittest.TestCase):
 
 
 class TestDefaultSwissField(unittest.TestCase):
-    """_default_swiss_field: 24 players, 3 per family, correct factory types."""
+    """_default_swiss_field: 24 players, 3 per family, each family's bot built with its parameters."""
 
-    def test_returns_24_entries(self):
-        field = _default_swiss_field()
-        self.assertEqual(len(field), 24)
+    FAMILIES = [
+        (Bot, {}),
+        (ThoughtfulBot, {}),
+        (MarathonBot, {}),
+        (ImpatientBot, {}),
+        (EVBot, {"n_horizon": 3}),
+        (CoverageBot, {}),
+        (FromageBot, {}),
+        (KinematicBot, {"a": 0.45, "eruv_offset": 1}),
+    ]
 
-    def test_first_three_are_random_bot_family(self):
+    def test_three_of_each_family_built_with_its_parameters(self):
         field = _default_swiss_field()
-        for i in range(3):
-            self.assertIs(field[i].player_factory, Bot, f"Entry {i} should be Bot")
+        self.assertEqual(len(field), 3 * len(self.FAMILIES))
+        for i, entry in enumerate(field):
+            cls, params = self.FAMILIES[i // 3]
+            with self.subTest(label=entry.label):
+                bot = entry.player_factory(entry.label)
+                self.assertIs(type(bot), cls)
+                self.assertEqual(bot.name, entry.label)
+                for attr, value in params.items():
+                    self.assertEqual(getattr(bot, attr), value)
 
-    def test_thoughtful_triple_has_thoughtfulbot_factory(self):
-        field = _default_swiss_field()
-        # Tim, Tay, Thea are indices 3, 4, 5
-        for i in range(3, 6):
-            self.assertIs(field[i].player_factory, ThoughtfulBot)
+    def test_labels_are_unique(self):
+        """Labels key the standings, records and pairings, so two entries may not share one."""
+        labels = [entry.label for entry in _default_swiss_field()]
+        self.assertEqual(len(set(labels)), len(labels))
 
 
 if __name__ == "__main__":

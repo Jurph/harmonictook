@@ -59,6 +59,14 @@ include = ["harmonictook.py", "events.py", "bots.py", "strategy.py", "tournament
 pythonVersion = "3.8"
 typeCheckingMode = "basic"
 
+[tool.mutmut]
+# Mutation testing measures behavior, so presentation is left out (issue #37): wording, glyphs,
+# colors and padding change freely, and pinning them would need brittle exact-text tests.
+# - Functions that only format text carry `# pragma: no mutate block` on their def line.
+# - Lines matching these patterns keep their mutants out: console text and f-string messages.
+#   Event dispatch (`elif t == "roll":`) and card names stay mutated: those are behavior.
+do_not_mutate_patterns = ['^\s*print\(', '^\s*return f"']
+
 [tool.setuptools]
 py-modules = [
     "harmonictook",

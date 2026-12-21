@@ -379,49 +379,40 @@ def run_swiss_tournament(
     return sorted(entries, key=lambda tp: -tp.rating)
 
 
-def _default_swiss_field() -> list[TournamentPlayer]:
-    """24-player field: 3 of each of 8 bot families.
+# Display names for the default field, one triple per family in _default_swiss_field's order.
+# Module level on purpose: they are names, not behavior, so mutation testing skips them (#37).
+_SWISS_LABELS = (
+    ("Rascal", "Rebeka", "Rex"),  # Random
+    ("Tim", "Tay", "Thea"),  # Thoughtful
+    ("Madison", "Michael", "Mia"),  # Marathon
+    ("Iggy", "Izzy", "Iris"),  # Impatient
+    ("Edgar", "Ellen", "Evan"),  # EV(N=3)
+    ("Chadd", "Carli", "Casey"),  # Coverage
+    ("Felicity", "Franklin", "Fiona"),  # Fromage
+    ("Kim", "Kourtney", "Khloe"),  # Kinematic (a=0.45, offset=1)
+)
 
-    Families and representatives:
-      Random      — Rascal, Rebeka, Rex
-      Thoughtful  — Tim, Tay, Thea
-      Marathon    — Madison, Michael, Mia
-      Impatient   — Iggy, Izzy, Iris
-      EV(N=3)     — Edgar, Ellen, Evan
-      Coverage    — Chadd, Carli, Casey
-      Fromage     — Felicity, Franklin, Fiona
-      Kinematic   — Kim, Kourtney, Khloe  (a=0.45, offset=1)
+
+def _default_swiss_field() -> list[TournamentPlayer]:
+    """24-player field: 3 of each of 8 bot families, labelled from _SWISS_LABELS.
 
     24 players divides evenly into pairs (12), triples (8), and quads (6),
     satisfying the Swiss tournament mod-12 requirement.
     """
-    ev3 = make_evbot(3)
-    k45 = make_kinematic_bot(0.45, 1)
+    families = (
+        Bot,
+        ThoughtfulBot,
+        MarathonBot,
+        ImpatientBot,
+        make_evbot(3),
+        CoverageBot,
+        FromageBot,
+        make_kinematic_bot(0.45, 1),
+    )
     return [
-        TournamentPlayer(label="Rascal", player_factory=Bot),
-        TournamentPlayer(label="Rebeka", player_factory=Bot),
-        TournamentPlayer(label="Rex", player_factory=Bot),
-        TournamentPlayer(label="Tim", player_factory=ThoughtfulBot),
-        TournamentPlayer(label="Tay", player_factory=ThoughtfulBot),
-        TournamentPlayer(label="Thea", player_factory=ThoughtfulBot),
-        TournamentPlayer(label="Madison", player_factory=MarathonBot),
-        TournamentPlayer(label="Michael", player_factory=MarathonBot),
-        TournamentPlayer(label="Mia", player_factory=MarathonBot),
-        TournamentPlayer(label="Iggy", player_factory=ImpatientBot),
-        TournamentPlayer(label="Izzy", player_factory=ImpatientBot),
-        TournamentPlayer(label="Iris", player_factory=ImpatientBot),
-        TournamentPlayer(label="Edgar", player_factory=ev3),
-        TournamentPlayer(label="Ellen", player_factory=ev3),
-        TournamentPlayer(label="Evan", player_factory=ev3),
-        TournamentPlayer(label="Chadd", player_factory=CoverageBot),
-        TournamentPlayer(label="Carli", player_factory=CoverageBot),
-        TournamentPlayer(label="Casey", player_factory=CoverageBot),
-        TournamentPlayer(label="Felicity", player_factory=FromageBot),
-        TournamentPlayer(label="Franklin", player_factory=FromageBot),
-        TournamentPlayer(label="Fiona", player_factory=FromageBot),
-        TournamentPlayer(label="Kim", player_factory=k45),
-        TournamentPlayer(label="Kourtney", player_factory=k45),
-        TournamentPlayer(label="Khloe", player_factory=k45),
+        TournamentPlayer(label=label, player_factory=factory)
+        for factory, labels in zip(families, _SWISS_LABELS)
+        for label in labels
     ]
 
 
